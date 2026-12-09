@@ -79,6 +79,7 @@ const profiles = [
       <nav aria-label="Social profiles" class="mt-2 flex flex-wrap gap-x-4 lg:mt-4">
         {profiles.map(({ name, href, icon }) => (
           <a href={href} target="_blank" rel="noopener noreferrer"
+            data-link-type="profile" data-destination={name}
             class="text-body-sm flex min-h-11 min-w-11 items-center gap-2 rounded-seed text-fg-secondary transition-colors hover:text-accent focus-visible:text-accent">
             <span class={icon} aria-hidden="true"></span>
             {name}
@@ -93,6 +94,7 @@ const profiles = [
         {projects.map(({ href, faviconPath, fallbackIcon, description }) => (
           <li>
             <a href={href} target="_blank" rel="noopener noreferrer"
+              data-link-type="project" data-destination={new URL(href).hostname.replace(/^www\./, "")}
               class="group -mx-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-grape px-2 py-4 transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover active:bg-fill-hover sm:gap-5 sm:py-5">
               <img
                 src={new URL(faviconPath, href).href}
@@ -136,6 +138,21 @@ const profiles = [
 </style>
 
 <script>
+  import { track } from "@vercel/analytics";
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-link-type][data-destination]")) {
+    const recordClick = () => {
+      track("Outbound click", {
+        type: link.dataset.linkType,
+        destination: link.dataset.destination,
+      });
+    };
+    link.addEventListener("click", recordClick);
+    link.addEventListener("auxclick", (event) => {
+      if (event.button === 1) recordClick();
+    });
+  }
+
   for (const image of document.querySelectorAll<HTMLImageElement>("img[data-fallback-icon]")) {
     const fallback = image.dataset.fallbackIcon;
     if (!fallback) continue;

@@ -11,6 +11,7 @@
 		"@astrojs/sitemap": "3.4.1",
 		"@astrojs/ts-plugin": "1.10.4",
 		"@bruhs/theme": "github:bryantleft/bruhs#a04cb97752a99533ac5b838a3dcab86ae5ca3b6f&path:/packages/ui",
+		"@vercel/analytics": "2.0.1",
 		"astro": "5.11.0",
 		"sharp": "0.34.2"
 	},
