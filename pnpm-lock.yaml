@@ -21,8 +21,8 @@ importers:
         specifier: 1.10.4
         version: 1.10.4
       '@bruhs/theme':
-        specifier: github:bryantleft/bruhs#a04cb97752a99533ac5b838a3dcab86ae5ca3b6f&path:/packages/ui
-        version: https://codeload.github.com/bryantleft/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui
+        specifier: github:bruhs-dev/bruhs#a04cb97752a99533ac5b838a3dcab86ae5ca3b6f&path:/packages/ui
+        version: https://codeload.github.com/bruhs-dev/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui
       '@vercel/analytics':
         specifier: 2.0.1
         version: 2.0.1
@@ -151,8 +151,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@bruhs/theme@https://codeload.github.com/bryantleft/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui':
-    resolution: {path: /packages/ui, tarball: https://codeload.github.com/bryantleft/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f}
+  '@bruhs/theme@https://codeload.github.com/bruhs-dev/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui':
+    resolution: {path: /packages/ui, tarball: https://codeload.github.com/bruhs-dev/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f}
     version: 0.10.0
     hasBin: true
     peerDependencies:
@@ -2509,7 +2509,7 @@ snapshots:
   '@biomejs/cli-win32-x64@1.9.4':
     optional: true
 
-  '@bruhs/theme@https://codeload.github.com/bryantleft/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui': {}
+  '@bruhs/theme@https://codeload.github.com/bruhs-dev/bruhs/tar.gz/a04cb97752a99533ac5b838a3dcab86ae5ca3b6f#path:/packages/ui': {}
 
   '@capsizecss/unpack@2.4.0':
     dependencies:
