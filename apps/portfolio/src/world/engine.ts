@@ -5,6 +5,7 @@ import { clockText, skyAt } from "./clock";
 import { depthOf, sunButtonHeight, sunHeight } from "./depth";
 import { createForeground } from "./foreground";
 import { type Kind, layouts } from "./layout";
+import { createPace } from "./pace";
 import { type Bruh, createResidents } from "./residents";
 import { createRobots, robotTalk } from "./robots";
 import { type Scene, pick, random } from "./scene";
@@ -14,10 +15,6 @@ import { type Thing, createTerrain } from "./terrain";
 
 /** The longest step the world ever takes at once. After a pause it carries on instead of jumping ahead. */
 const LONGEST_STEP = 0.08;
-/** Fast screens don't need more than about 60 pictures a second. */
-const SHORTEST_STEP = 1 / 75;
-/** When pictures take longer than this on average, draw half as many. */
-const TOO_SLOW = 1 / 41;
 const FLOW_STEP = 1 / 40;
 
 /** Which project each landmark belongs to. */
@@ -558,20 +555,11 @@ export async function startWorld({
 
 	let loop = 0;
 	let last = 0;
-	let average = 1 / 60;
-	let halved = false;
-	let skip = false;
+	const isTimeToDraw = createPace();
 	function tick(time: number) {
 		loop = requestAnimationFrame(tick);
 		const seconds = (time - last) / 1000;
-		if (seconds < SHORTEST_STEP) return;
-		// A gap this long means the page was in the background, which says nothing about speed.
-		if (seconds < 0.25 && !halved) {
-			average += (seconds - average) / 120;
-			halved = average > TOO_SLOW;
-		}
-		skip = halved && !skip && seconds < 1 / 25;
-		if (skip) return;
+		if (!isTimeToDraw(seconds)) return;
 		last = time;
 		frame(seconds);
 	}

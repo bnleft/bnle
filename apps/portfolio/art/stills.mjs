@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
+import { fingerprint } from "./fingerprint.mjs";
 
 const site = process.argv[2] ?? "http://localhost:4321";
 const chrome =
@@ -60,3 +61,8 @@ for (const { file, image } of drawn) {
 	await writeFile(new URL(`../${file}`, import.meta.url), image);
 	console.log(`${file} ${image.length} bytes`);
 }
+// A test compares this, so out of date pictures don't go unnoticed.
+await writeFile(
+	new URL("../src/assets/world/stills.txt", import.meta.url),
+	`${fingerprint()}\n`,
+);

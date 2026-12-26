@@ -254,9 +254,12 @@ body:has(.world) {
 .world .look.right::before {
 	scale: -1 1;
 }
-.world .look:disabled {
+.world .look[aria-disabled="true"] {
 	opacity: 0;
 	pointer-events: none;
+}
+.world .look[aria-disabled="true"]:focus-visible {
+	opacity: 0.5;
 }
 .world .pause {
 	top: calc(12px + env(safe-area-inset-top));

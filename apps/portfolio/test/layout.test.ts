@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fingerprint } from "../art/fingerprint.mjs";
 import { profiles, projects } from "../src/data/links.ts";
 import { depthOf } from "../src/world/depth.ts";
 import { type Kind, layouts, signSize } from "../src/world/layout.ts";
@@ -109,4 +110,16 @@ test("near things move less with the view, and look bigger", () => {
 		assert.ok(depth.radius(far) < depth.radius(close));
 		assert.ok(depth.size(far) < depth.size(close));
 	}
+});
+
+test("the still pictures show the names, logos and places of today", () => {
+	const drawn = readFileSync(
+		new URL("../src/assets/world/stills.txt", import.meta.url),
+		"utf8",
+	);
+	assert.equal(
+		drawn.trim(),
+		fingerprint(),
+		"With `pnpm dev` running, run: node art/stills.mjs",
+	);
 });

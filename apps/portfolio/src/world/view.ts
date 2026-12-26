@@ -99,12 +99,12 @@ export function startView(root: HTMLElement) {
 			return;
 		}
 		// Nothing moves, so the light changes at once.
-		const asleep = !world;
+		const waking = world || (starting && !starting.signal.aborted);
 		shift = (world?.hourShift() ?? shift) ? 0 : 12;
-		// A paused world is drawn again from scratch, with the new hour.
+		// A world that is paused, or still loading, starts again with the new hour.
 		world = undefined;
-		if (asleep) showLight();
-		else wake();
+		if (waking) wake();
+		else showLight();
 	});
 
 	pause.addEventListener("click", () => {
@@ -133,7 +133,11 @@ export function startView(root: HTMLElement) {
 		for (const arrow of arrows) {
 			const leftward = arrow.dataset["look"] === "-1";
 			arrow.hidden = room() <= 4;
-			arrow.disabled = leftward ? left < 4 : left > room() - 4;
+			// Not `disabled`, which would take the keyboard's focus away.
+			arrow.setAttribute(
+				"aria-disabled",
+				String(leftward ? left < 4 : left > room() - 4),
+			);
 		}
 		if (!touch.matches) return;
 		const page = document.documentElement;

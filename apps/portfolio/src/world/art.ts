@@ -64,7 +64,12 @@ async function load(url: string | undefined, signal: AbortSignal) {
 	if (!url) throw new Error("A picture of the world is missing");
 	const image = new Image();
 	image.src = url;
-	await image.decode();
+	try {
+		await image.decode();
+	} catch (problem) {
+		// Some browsers can show an SVG but not decode it ahead of time.
+		if (!image.complete || !image.naturalWidth) throw problem;
+	}
 	signal.throwIfAborted();
 	return image;
 }
