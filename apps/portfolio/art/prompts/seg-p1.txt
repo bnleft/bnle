@@ -1,0 +1,9 @@
+EDIT the reference image into an OBJECT SEGMENTATION MASK of the very same picture. Keep every outline in EXACTLY the same place, size and shape as the reference, pixel for pixel, same framing. Paint each object listed below as one completely FLAT solid colour silhouette, with hard edges, no outlines, no shading, no texture, no gradients, no glow. Paint absolutely everything else (sky, clouds, sea, grass, ground, paths, cliffs, rocks, bushes) pure BLACK #000000. Object colours:
+- the big stone letters: WHITE #FFFFFF
+- the giant open book: BLUE #0000FF
+- the wooden signpost with its planks: PURPLE #8000FF
+- wooden fences: BROWN #804000
+- the wooden jetty and the boat: CYAN #00FFFF
+- the yellow macaroni arch: MAGENTA #FF00FF
+- the small wooden ladder leaning on the letters: YELLOW #FFFF00
+Fill holes such as windows and doors with the same flat colour as their object. ABSOLUTELY NO text, labels, or added objects. Same aspect ratio, highest resolution available.

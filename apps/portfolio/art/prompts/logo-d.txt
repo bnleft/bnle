@@ -1,0 +1,5 @@
+EDIT the reference image, a background plate for a pixel-art game. Everything not listed below must stay EXACTLY as it is, in the same position, size, colours, light and pixel-art style. Make only these changes:
+1. The big cream LEFT-POINTING ARROW standing on the brick workshop's roof: remove it completely and put in its place, on the same two metal posts, one plain SQUARE sign board, matte black with a thin dark steel edge, completely blank, about 72 pixels wide and 72 pixels tall, facing the viewer, centred between the posts, its lower edge just above the roof. Paint in the sky and clouds where the arrow was.
+2. The arcade cabinet's top panel: replace the cream arrow with a plain blank matte black panel.
+3. Every cube in the cube stack beside the workshop, and the loose cubes hovering above it: same cubes in the same places, but recoloured so that each cube's TOP face is bright lime green, its LEFT face is dark olive green and its RIGHT face is near-black, with thin dark outlines.
+ABSOLUTELY NO added people, creatures, robots, sun, moon, labels, letters, symbols or logos. Same aspect ratio, highest resolution available.

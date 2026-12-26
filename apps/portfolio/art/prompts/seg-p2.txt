@@ -1,0 +1,10 @@
+EDIT the reference image into an OBJECT SEGMENTATION MASK of the very same picture. Keep every outline in EXACTLY the same place, size and shape as the reference, pixel for pixel, same framing. Paint each object listed below as one completely FLAT solid colour silhouette, with hard edges, no outlines, no shading, no texture, no gradients, no glow. Paint absolutely everything else (sky, clouds, sea, grass, ground, paths, cliffs, rocks, bushes) pure BLACK #000000. Object colours:
+- the yellow macaroni arch: MAGENTA #FF00FF
+- the brick workshop with its roof, chimney, billboard, shed and conveyor belt: YELLOW #FFFF00
+- the rope bridge: BROWN #804000
+- the green cubes: RED #FF0000
+- the windmill tower: ORANGE #FF8000
+- the white dome buildings, with the dish: GRAY #808080
+- the campfire stones: CYAN #00FFFF
+- small flags on poles: BLUE #0000FF
+Fill holes such as windows and doors with the same flat colour as their object. ABSOLUTELY NO text, labels, or added objects. Same aspect ratio, highest resolution available.

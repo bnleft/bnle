@@ -1,0 +1,5 @@
+EDIT the reference image into an empty BACKGROUND PLATE for a game, keeping its exact pixel-art style, palette, camera, light and composition. The output must look like the same place with nobody in it.
+REMOVE completely and paint in what is behind: the entire sun including its face (leave a warm empty glowing sky, an unbroken straight horizon line and the golden shimmer on the water); every yellow ball creature; every robot; the ladder; every cream label tag with its little post; all lettering on the wooden signpost planks, leaving five blank planks; the white cursor arrow; the four mint windmill blades, leaving the tower with a small hub.
+KEEP: the open book cliff, the macaroni bridge, the paths, houses, stones, beach, clouds and stars.
+NO text anywhere except the stone letters of the name.
+KEEP the stone letters "BRYANT" over "LE" exactly as they are, on their headland. Make the five blank signpost planks evenly spaced, horizontal and equal in size. FORMAT portrait 9:16, highest resolution available.

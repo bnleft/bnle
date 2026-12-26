@@ -1,0 +1,15 @@
+EDIT the reference image into an OBJECT SEGMENTATION MASK of the very same picture. Keep every outline in EXACTLY the same place, size and shape as the reference, pixel for pixel, same framing. Paint each object listed below as one completely FLAT solid colour silhouette, with hard edges, no outlines, no shading, no texture, no gradients, no glow. Paint absolutely everything else (sky, clouds, sea, grass, ground, paths, cliffs, rocks, bushes) pure BLACK #000000. Object colours:
+- arcade cabinet at far left: pure RED #FF0000
+- the three glowing capsules beside it: pure GREEN #00FF00
+- the white game controller: pure BLUE #0000FF
+- the brick workshop with its roof, chimney, billboard and conveyor belt: YELLOW #FFFF00
+- the green and black cube stack and its hovering cubes: MAGENTA #FF00FF
+- the yellow macaroni arch: CYAN #00FFFF
+- the big stone letters: WHITE #FFFFFF
+- the windmill tower: ORANGE #FF8000
+- the wooden signpost with its planks: PURPLE #8000FF
+- every cottage (house with a purple roof): PINK #FF80C0
+- every tree (trunk and crown): DARK GREEN #008000
+- the white dome building, with its dish: GRAY #808080
+- wooden fences and wooden bridges: BROWN #804000
+Fill holes such as windows and doors with the same flat colour as their object. ABSOLUTELY NO text, labels, or added objects. Same aspect ratio, highest resolution available.
