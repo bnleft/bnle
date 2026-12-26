@@ -16,12 +16,16 @@ html[data-light="night"]:has(.world) {
 	background: #21244f;
 }
 
+/* Without this the page would fetch the theme's text font and never show it. */
+body:has(.world) {
+	font-family: "Jersey 15", ui-monospace, monospace;
+}
+
 .world {
 	--ink: #1b1d33;
 	--paper: #fff1d6;
 	--rim: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0
 		var(--ink);
-	font-family: "Jersey 15", ui-monospace, monospace;
 	line-height: 1.5;
 	color: var(--ink);
 	user-select: none;
@@ -99,7 +103,7 @@ html[data-light="night"]:has(.world) {
 	width: var(--wide-w);
 	height: var(--wide-h);
 	translate: -50% 0;
-	font-size: max(13px, 0.74cqw);
+	font-size: max(15px, 0.9cqw);
 }
 .world .sign::after {
 	content: "";
@@ -142,6 +146,9 @@ html[data-light="night"]:has(.world) {
 	white-space: nowrap;
 	text-shadow: 0 1px 0 #3a2018, 0 -1px 0 #3a2018, 1px 0 0 #3a2018, -1px 0 0
 		#3a2018;
+}
+.world :is(.sign, .plank) {
+	scroll-margin: 70px 90px;
 }
 .world .plank i {
 	display: inline-block;

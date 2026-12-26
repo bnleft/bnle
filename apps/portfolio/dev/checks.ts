@@ -1,5 +1,5 @@
 import { type World, startWorld } from "@/world/engine";
-import { type Kind, layouts } from "@/world/layout";
+import { BOARD_HEIGHT, type Kind, layouts } from "@/world/layout";
 import type { RobotKind } from "@/world/robots";
 import { stillTimes } from "@/world/stills";
 
@@ -58,6 +58,19 @@ export async function runChecks() {
 		const { world } = await fresh();
 		world.inspect.setTime(stillTimes[still]);
 		for (let i = 0; i < 40; i++) world.frame(1 / 20);
+		// Leave out anybody in front of a sign: in a still picture they would never move on.
+		const { scenery, residents } = world.inspect;
+		const clear = residents.bruhs.filter(
+			(one) =>
+				!scenery.signs.some(
+					(sign) =>
+						one.y >= sign.y &&
+						one.y < sign.y + 60 &&
+						Math.abs(one.x - sign.x) < sign.width + 30,
+				),
+		);
+		residents.bruhs.splice(0, residents.bruhs.length, ...clear);
+		world.frame(0);
 		root.dataset["still"] = canvas.toDataURL("image/png");
 		results.remove();
 		write("still ready");
@@ -388,6 +401,39 @@ export async function runChecks() {
 					`no visible cut at the edge at ${offset}`,
 					worst < 45,
 					`${worst} of 180 rows jump`,
+				);
+			}
+		},
+		cover({ world, run }) {
+			const context = canvas.getContext("2d");
+			if (!context) return;
+			world.inspect.residents.bruhs.length = 0;
+			for (const offset of kind === "wide" ? [-212, 212] : [0]) {
+				world.pan(offset);
+				run(2);
+				const { scene, scenery } = world.inspect;
+				// Leaves are green, and the right end of a board never is.
+				const share = scenery.signs.map((sign) => {
+					const right =
+						sign.x / 2 +
+						sign.width / 2 +
+						scene.depth.shift(sign.y, scene.camera);
+					const columns = Math.round(sign.width / 4);
+					const { data } = context.getImageData(
+						Math.round(right) - columns,
+						Math.round(sign.y / 2 - sign.height) + 1,
+						columns,
+						BOARD_HEIGHT - 2,
+					);
+					let green = 0;
+					for (let i = 0; i < data.length; i += 4)
+						if ((data[i + 1] ?? 0) > (data[i] ?? 0) + 8) green++;
+					return green / (data.length / 4);
+				});
+				check(
+					`no leaves over a sign at ${offset}`,
+					Math.max(...share) < 0.12,
+					share.map((part) => part.toFixed(2)).join(" "),
 				);
 			}
 		},

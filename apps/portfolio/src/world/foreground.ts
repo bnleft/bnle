@@ -6,6 +6,8 @@ import { type Scene, pick, random } from "./scene";
 /** Rows at the bottom of the picture that the close-up plants reach. */
 const ROWS = 120;
 const PEEK_SECONDS = 5.5;
+/** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
+const FRAME_SLIDE = 6;
 
 /** What is right in front of us: plants that slide past faster than the world, and now and then a face. */
 export function createForeground(scene: Scene, art: Art) {
@@ -73,7 +75,7 @@ export function createForeground(scene: Scene, art: Art) {
 				// Plants that frame the picture never slide away from its edge.
 				if (plant.x < 0) left = Math.min(-5, left);
 				else if (plant.x + plant.width > width)
-					left = Math.max(width - plant.width + 5, left);
+					left = Math.max(width - plant.width + 5, plant.x - FRAME_SLIDE, left);
 				const slices = 8;
 				const stiff = plant.plant === 2;
 				for (let i = 0; i < slices; i++) {

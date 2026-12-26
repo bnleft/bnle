@@ -70,6 +70,8 @@ export async function startWorld({
 		layout.horizon / 2,
 	];
 	const art = await loadArt(kind, signal);
+	/** Waking up is a lot of work. Taps and scrolling get a turn in between. */
+	const breathe = () => new Promise((next) => setTimeout(next));
 	const frameBox = stage.parentElement ?? stage;
 
 	canvas.width = width;
@@ -78,7 +80,10 @@ export async function startWorld({
 	if (!screen) throw new Error("This browser can't draw on a canvas");
 	const crowd = surface(width, height);
 	const brush = createBrush(crowd);
+	await breathe();
 	const terrain = createTerrain(art, layout, depth);
+	await breathe();
+	signal.throwIfAborted();
 
 	const queue: { foot: number; draw?: () => void; thing?: Thing }[] = [];
 	const sparks: {
@@ -585,12 +590,16 @@ export async function startWorld({
 	});
 
 	/** Let the world settle, so the first picture is already in full swing. */
-	function warmUp() {
-		everything = true;
-		for (let i = 0; i < 24; i++) frame(1 / 30);
-		everything = false;
+	async function warmUp() {
+		for (let i = 0; i < 24; i++) {
+			if (i % 4 === 0) await breathe();
+			signal.throwIfAborted();
+			everything = true;
+			frame(1 / 30);
+			everything = false;
+		}
 	}
-	warmUp();
+	await warmUp();
 
 	return {
 		frame,

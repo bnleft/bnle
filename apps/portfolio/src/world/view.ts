@@ -99,9 +99,12 @@ export function startView(root: HTMLElement) {
 			return;
 		}
 		// Nothing moves, so the light changes at once.
+		const asleep = !world;
 		shift = (world?.hourShift() ?? shift) ? 0 : 12;
-		if (world) wake();
-		else showLight();
+		// A paused world is drawn again from scratch, with the new hour.
+		world = undefined;
+		if (asleep) showLight();
+		else wake();
 	});
 
 	pause.addEventListener("click", () => {
@@ -186,6 +189,12 @@ export function startView(root: HTMLElement) {
 		for (const event of ["pointerleave", "blur"])
 			sign.addEventListener(event, () => world?.point(null));
 	}
+
+	// Browsers leave a link that is only half in view where it is.
+	root.addEventListener("focusin", ({ target }) => {
+		if (target instanceof HTMLAnchorElement && target.matches(":focus-visible"))
+			target.scrollIntoView({ block: "nearest", inline: "nearest" });
+	});
 
 	// ---- visits to projects and profiles
 
