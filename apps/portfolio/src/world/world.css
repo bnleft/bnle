@@ -1,0 +1,380 @@
+/* The world has its own colours and its own pixel font: it is a picture, not part of the interface. */
+
+@font-face {
+	font-family: "Jersey 15";
+	src: url("../assets/fonts/jersey-15.woff2") format("woff2");
+	font-display: swap;
+}
+
+html:has(.world) {
+	background: #53a5df;
+}
+html[data-light="sunset"]:has(.world) {
+	background: #424b8c;
+}
+html[data-light="night"]:has(.world) {
+	background: #21244f;
+}
+
+.world {
+	--ink: #1b1d33;
+	--paper: #fff1d6;
+	--rim: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0
+		var(--ink);
+	font-family: "Jersey 15", ui-monospace, monospace;
+	line-height: 1.5;
+	color: var(--ink);
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* ---- the picture and how it fits the window */
+
+.world .view {
+	overflow: auto hidden;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+.world .view::-webkit-scrollbar {
+	display: none;
+}
+.world .scene {
+	position: relative;
+	overflow: hidden;
+	container-type: inline-size;
+	width: max(100%, calc(max(100svh, 640px) * 1984 / 756));
+	aspect-ratio: 1984 / 756;
+	touch-action: manipulation;
+}
+.world .stage {
+	position: absolute;
+	inset: 0;
+}
+.world .still,
+.world canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+	pointer-events: none;
+}
+.world .still {
+	background: var(--wide-day) 0 0 / 100% 100%;
+}
+.world canvas {
+	opacity: 0;
+	transition: opacity 0.4s;
+}
+.world.alive canvas {
+	opacity: 1;
+}
+
+/* ---- things to press */
+
+.world a {
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.world :focus-visible {
+	outline: 3px solid #fff;
+	outline-offset: 3px;
+	box-shadow: 0 0 0 3px var(--ink);
+}
+.world .sun {
+	position: absolute;
+	left: 50%;
+	top: var(--wide-sun-day);
+	width: 8.8cqw;
+	height: 12.8%;
+	translate: -50% -50%;
+	border-radius: 50%;
+	cursor: pointer;
+}
+
+.world .sign {
+	position: absolute;
+	left: var(--wide-x);
+	top: var(--wide-y);
+	width: var(--wide-w);
+	height: var(--wide-h);
+	translate: -50% 0;
+	font-size: max(13px, 0.74cqw);
+}
+.world .sign::after {
+	content: "";
+	position: absolute;
+	inset: -8px;
+}
+.world .caption {
+	position: absolute;
+	left: 50%;
+	bottom: calc(100% + 0.5em);
+	z-index: 1;
+	width: max-content;
+	translate: -50% 0;
+	padding: 0.15em 0.55em 0.25em;
+	background: #fff;
+	color: var(--ink);
+	line-height: 1.2;
+	box-shadow: var(--rim);
+	opacity: 0;
+	transform: translateY(5px);
+	pointer-events: none;
+	transition: opacity 0.16s, transform 0.16s steps(3);
+}
+.world .sign:is(:focus-visible, .on, .near) .caption {
+	opacity: 1;
+	transform: none;
+}
+
+.world .plank {
+	position: absolute;
+	left: var(--wide-x);
+	top: var(--wide-y);
+	width: var(--wide-w);
+	translate: -50% -50%;
+	rotate: var(--wide-tilt);
+	color: var(--paper);
+	font-size: max(12px, 1.12cqw);
+	line-height: 2.25;
+	text-align: center;
+	white-space: nowrap;
+	text-shadow: 0 1px 0 #3a2018, 0 -1px 0 #3a2018, 1px 0 0 #3a2018, -1px 0 0
+		#3a2018;
+}
+.world .plank i {
+	display: inline-block;
+	width: 0.82em;
+	height: 0.82em;
+	margin-right: 0.34em;
+	vertical-align: -0.06em;
+	background: currentColor;
+	mask: var(--icon) center / contain no-repeat;
+}
+@media (hover: hover) {
+	.world .sign:hover .caption {
+		opacity: 1;
+		transform: none;
+	}
+	.world .plank:hover {
+		color: #fada5e;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+}
+
+/* ---- words that pop up */
+
+.world .say {
+	position: absolute;
+	z-index: 2;
+	translate: -50% -100%;
+	padding: 0.15em 0.55em 0.25em;
+	background: #fff;
+	font-size: max(14px, 1.1cqw);
+	line-height: 1.2;
+	white-space: nowrap;
+	box-shadow: var(--rim);
+	opacity: 0;
+	pointer-events: none;
+}
+.world .say.on {
+	animation: world-say 1.7s steps(12) both;
+}
+.world .say.clock {
+	animation: none;
+	opacity: 1;
+}
+@keyframes world-say {
+	0% {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	10%,
+	80% {
+		opacity: 1;
+		transform: none;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+/* ---- looking left and right, and stopping the world */
+
+.world .control {
+	position: fixed;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	background: var(--paper);
+	color: #2a2440;
+	cursor: pointer;
+	box-shadow: 0 -3px 0 #2a2440, 0 3px 0 #2a2440, -3px 0 0 #2a2440, 3px 0 0
+		#2a2440;
+	transition: opacity 0.2s, background-color 0.16s;
+}
+.world .control[hidden] {
+	display: none;
+}
+.world .look {
+	bottom: 18px;
+	width: 52px;
+	height: 48px;
+}
+.world .look::before {
+	content: "";
+	width: 22px;
+	height: 22px;
+	background: currentColor;
+	clip-path: polygon(
+		0 50%,
+		50% 0,
+		50% 32%,
+		100% 32%,
+		100% 68%,
+		50% 68%,
+		50% 100%
+	);
+}
+.world .look.left {
+	left: 20px;
+}
+.world .look.right {
+	right: 20px;
+}
+.world .look.right::before {
+	scale: -1 1;
+}
+.world .look:disabled {
+	opacity: 0;
+	pointer-events: none;
+}
+.world .pause {
+	top: calc(12px + env(safe-area-inset-top));
+	right: calc(12px + env(safe-area-inset-right));
+	width: 32px;
+	height: 32px;
+	opacity: 0.75;
+}
+.world .pause::after {
+	content: "";
+	position: absolute;
+	inset: -8px;
+}
+.world .pause::before {
+	content: "";
+	width: 12px;
+	height: 14px;
+	background: currentColor;
+	clip-path: polygon(
+		0 0,
+		36% 0,
+		36% 100%,
+		0 100%,
+		0 0,
+		64% 0,
+		100% 0,
+		100% 100%,
+		64% 100%,
+		64% 0
+	);
+}
+.world .pause[aria-pressed="true"]::before {
+	clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+@media (hover: hover) {
+	.world .control:hover {
+		background: #fada5e;
+		opacity: 1;
+	}
+}
+
+/* ---- which light the still picture is in */
+
+html[data-light="sunset"] .world .still {
+	background-image: var(--wide-sunset);
+}
+html[data-light="night"] .world .still {
+	background-image: var(--wide-night);
+}
+html[data-light="sunset"] .world .sun {
+	top: var(--wide-sun-sunset);
+}
+html[data-light="night"] .world .sun {
+	top: var(--wide-sun-night);
+}
+
+/* ---- the tall world, for windows narrower than 9:10 (the same line is in view.ts) */
+
+@media (max-aspect-ratio: 9 / 10) {
+	.world .view {
+		overflow: hidden;
+	}
+	.world .scene {
+		width: 100%;
+		aspect-ratio: 756 / 2388;
+	}
+	.world .still {
+		background-image: var(--tall-day);
+	}
+	html[data-light="sunset"] .world .still {
+		background-image: var(--tall-sunset);
+	}
+	html[data-light="night"] .world .still {
+		background-image: var(--tall-night);
+	}
+	.world .sun {
+		top: var(--tall-sun-day);
+		width: 28cqw;
+		height: 4.9%;
+	}
+	html[data-light="sunset"] .world .sun {
+		top: var(--tall-sun-sunset);
+	}
+	html[data-light="night"] .world .sun {
+		top: var(--tall-sun-night);
+	}
+	.world .sign {
+		left: var(--tall-x);
+		top: var(--tall-y);
+		width: var(--tall-w);
+		height: var(--tall-h);
+		font-size: max(14px, 3.2cqw);
+	}
+	.world .caption {
+		max-width: 52cqw;
+	}
+	.world .sign.from-left .caption {
+		left: 0;
+		translate: 0 0;
+	}
+	.world .sign.from-right .caption {
+		right: 0;
+		left: auto;
+		translate: 0 0;
+	}
+	.world .plank {
+		left: var(--tall-x);
+		top: var(--tall-y);
+		width: var(--tall-w);
+		rotate: var(--tall-tilt);
+		font-size: 4.5cqw;
+		line-height: 2;
+	}
+	.world .say {
+		font-size: max(15px, 3.6cqw);
+	}
+	.world .look {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.world .caption,
+	.world canvas,
+	.world .control {
+		transition: none;
+	}
+}

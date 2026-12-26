@@ -1,0 +1,884 @@
+import { type ProjectId, projects } from "@/data/links";
+import type { Art } from "./art";
+import { surface } from "./brush";
+import { BOARD_HEIGHT, type Point, signSize } from "./layout";
+import { drawWord } from "./letters";
+import { studioLogo } from "./logo";
+import { along, drawBruh, drawShadow } from "./residents";
+import type { Robots } from "./robots";
+import { type Scene, pick, random, thereAndBack } from "./scene";
+
+const FIRE = [
+	"",
+	"#5b2333",
+	"#a8323a",
+	"#e0532f",
+	"#f5862e",
+	"#fbb740",
+	"#fde58a",
+	"#fff6d0",
+];
+const ARCADE = ["#ec5a4e", "#fada5e", "#5ad1c5", "#c8f23c", "#fff1d6"];
+const WARM = "#ffc65c";
+
+export type Sign = {
+	id: ProjectId;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	board: HTMLCanvasElement;
+};
+
+/** Paint each sign once: posts, board, icon and name. */
+function paintSigns(scene: Scene, art: Art): Sign[] {
+	return projects.map(({ id, name, studio }) => {
+		const { width, height } = signSize(name);
+		const board = surface(width, height);
+		const fill = (
+			x: number,
+			y: number,
+			w: number,
+			h: number,
+			color: string,
+		) => {
+			board.fillStyle = color;
+			board.fillRect(x, y, w, h);
+		};
+		const rim = studio ? "#0a0a0c" : "#4a2f22";
+		for (const post of [7, width - 11]) {
+			fill(post - 1, BOARD_HEIGHT - 2, 5, 11, "#2a1c1c");
+			fill(post, BOARD_HEIGHT - 2, 3, 10, "#8a5a3a");
+			fill(post, BOARD_HEIGHT - 2, 1, 10, "#b57a4a");
+		}
+		fill(1, 0, width - 2, BOARD_HEIGHT, rim);
+		fill(0, 1, width, BOARD_HEIGHT - 2, rim);
+		fill(1, 1, width - 2, BOARD_HEIGHT - 2, studio ? "#4b4f63" : "#c99a5e");
+		fill(2, 2, width - 4, BOARD_HEIGHT - 4, studio ? "#17171c" : "#f3deb0");
+		if (!studio) fill(2, BOARD_HEIGHT - 3, width - 4, 1, "#dcc08a");
+
+		if (id === "left") {
+			// Too small to shrink cleanly, so the studio's face is set pixel by pixel here.
+			fill(6, 3, 11, 15, studioLogo.black);
+			fill(4, 5, 15, 11, studioLogo.black);
+			fill(5, 4, 13, 13, studioLogo.black);
+			fill(7, 7, 3, 3, studioLogo.cream);
+			fill(13, 7, 3, 3, studioLogo.red);
+			fill(8, 13, 7, 2, studioLogo.cream);
+		} else {
+			board.imageSmoothingQuality = "high";
+			board.drawImage(art.icons[id], 4, 3, 15, 15);
+		}
+		board.fillStyle = studio ? "#fffaea" : "#2a2440";
+		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 22, 7);
+		const [x, y] = scene.layout.signs[id];
+		return { id, x, y, width, height, board: board.canvas };
+	});
+}
+
+export function createScenery(scene: Scene, art: Art, robots: Robots) {
+	const { layout, depth, terrain, brush } = scene;
+	const wideScene = layout.kind === "wide";
+	const signs = paintSigns(scene, art);
+	const lit = (...ids: ProjectId[]) =>
+		scene.lit !== null && ids.includes(scene.lit);
+	const chance = (perSecond: number, seconds: number) =>
+		Math.random() < perSecond * seconds;
+
+	// ---- the billboard is the logo, alive
+
+	const face = surface(layout.billboard.width, layout.billboard.height);
+	let faceX = 0;
+	let faceY = 0;
+	let glitch = 0;
+
+	function drawBillboard(seconds: number) {
+		const { x, y, width, height, lean } = layout.billboard;
+		const { size, black, cream, red, creamEye, redEye, mouth } = studioLogo;
+		const scale = width / size;
+		const down = (height - width) / 2;
+		const { pointer } = scene;
+		const [toX, toY] =
+			pointer.x > 0
+				? [pointer.x - x - width / 2, pointer.y - y - height / 2]
+				: [0, 0];
+		const distance = Math.hypot(toX, toY) || 1;
+		const pull = Math.min(1, distance / 110);
+		const follow = Math.min(1, seconds * 8);
+		faceX += ((toX / distance) * pull * 3.6 - faceX) * follow;
+		faceY += ((toY / distance) * pull * 2.8 - faceY) * follow;
+		glitch = Math.max(0, glitch - seconds);
+		const broken = glitch > 0;
+		const blinking = scene.time % 4.6 < 0.16;
+		const redBlinking = blinking && Math.floor(scene.time / 4.6) % 4 === 3;
+
+		const [target, offset] = [brush.target, brush.offset];
+		brush.target = face;
+		brush.offset = 0;
+		brush.rect(0, 0, width, height, black);
+		const eye = (
+			at: typeof creamEye,
+			color: string,
+			shut: boolean,
+			push: number,
+			grow: number,
+		) => {
+			const [left, top] = [
+				(at.x + faceX + push) * scale,
+				(at.y + faceY) * scale + down,
+			];
+			const radius = at.radius * scale * grow;
+			if (shut)
+				brush.rect(left - radius, top, Math.round(radius * 2), 1, color);
+			else brush.ellipse(left, top - 0.5, radius, radius, color);
+		};
+		eye(creamEye, cream, blinking, broken ? -3 : 0, 1);
+		eye(redEye, red, redBlinking, broken ? 3 : 0, broken ? 1.18 : 1);
+		const lip = Math.round(mouth.width * scale * (broken ? 0.72 : 1));
+		const thick = Math.max(2, Math.round(mouth.height * scale));
+		const left =
+			(mouth.x + mouth.width / 2 + faceX * 0.4 + (broken ? 2 : 0)) * scale -
+			lip / 2;
+		const top = (mouth.y + faceY * 0.4) * scale + down;
+		brush.rect(left + 1, top, lip - 2, thick, cream);
+		brush.rect(left, top + 1, lip, Math.max(1, thick - 2), cream);
+		brush.target = target;
+		brush.offset = offset;
+
+		for (let column = 0; column < width; column++) {
+			target.drawImage(
+				face.canvas,
+				column,
+				0,
+				1,
+				height,
+				x + column + offset,
+				y - Math.round((column + 3) * lean) + (lean ? 1 : 0),
+				1,
+				height,
+			);
+		}
+		if (!redBlinking) {
+			const redX = (redEye.x + faceX) * scale;
+			robots.redLights.push({
+				x: x + redX + offset,
+				y: y + (redEye.y + faceY) * scale + down - redX * lean,
+				big: true,
+			});
+		}
+	}
+
+	// ---- machines
+
+	let millAngle = 0;
+	function drawMill() {
+		const [x, y] = [
+			Math.round(layout.windmill.at[0] / 2),
+			Math.round(layout.windmill.at[1] / 2),
+		];
+		const radius = layout.windmill.radius * 0.86;
+		const reach = Math.ceil(radius);
+		const colorAt = (column: number, row: number) => {
+			const distance = Math.hypot(column, row);
+			if (column > reach || distance > radius) return "";
+			if (distance > radius - 1.6) return "#166534";
+			const turn =
+				(Math.atan2(row, column) - millAngle + (distance / radius) * 0.95) /
+				((Math.PI * 2) / 5);
+			const part = ((turn % 1) + 1) % 1;
+			if (part < 0.52) return part < 0.1 ? "#23ad79" : "#2ecf91";
+			return part > 0.9 ? "#cfe6d8" : "#f4fbf6";
+		};
+		for (let row = -reach; row <= reach; row++) {
+			let start = -reach;
+			let color = "";
+			for (let column = -reach; column <= reach + 1; column++) {
+				const next = colorAt(column, row);
+				if (next === color) continue;
+				if (color) brush.rect(x + start, y + row, column - start, 1, color);
+				color = next;
+				start = column;
+			}
+		}
+	}
+
+	function drawBookEyes() {
+		const { pointer, time } = scene;
+		for (const [worldX, worldY, radius] of layout.bookEyes) {
+			const [x, y] = [worldX / 2, worldY / 2];
+			const [toX, toY] =
+				pointer.x > 0 ? [pointer.x - x - brush.offset, pointer.y - y] : [0, 20];
+			const distance = Math.hypot(toX, toY) || 1;
+			const pull = Math.min(1, distance / 60) * radius * 0.45;
+			const blink = (time + 1.3) % 4.7;
+			const open =
+				scene.sky.mix.night > 0.75
+					? 0.14
+					: blink < 0.3
+						? Math.max(0.14, Math.abs(blink - 0.15) / 0.15)
+						: 1;
+			if (open < 0.2)
+				brush.rect(x - radius + 1, y, radius * 2 - 2, 1, "#2c47d7");
+			else brush.ellipse(x, y, radius, radius * open, "#2c47d7");
+			if (open <= 0.6) continue;
+			const [pupilX, pupilY] = [
+				x + (toX / distance) * pull,
+				y + (toY / distance) * pull,
+			];
+			brush.ellipse(pupilX, pupilY, radius * 0.42, radius * 0.42, "#101a5e");
+			brush.rect(
+				pupilX - radius * 0.3,
+				pupilY - radius * 0.35,
+				2,
+				2,
+				"#faf6ee",
+			);
+		}
+	}
+
+	function drawConveyor() {
+		const [from, to] = layout.conveyor;
+		for (let i = 0; i < 3; i++) {
+			const part = (scene.time * (lit("left") ? 0.48 : 0.16) + i / 3) % 1;
+			robots.cube(
+				(from[0] + (to[0] - from[0]) * part) / 2,
+				(from[1] + (to[1] - from[1]) * part) / 2 - 5,
+				3,
+			);
+		}
+	}
+
+	function drawLadder(seconds: number) {
+		const [x, bottom, top] = layout.ladder;
+		for (let y = top / 2; y < bottom / 2; y++) {
+			brush.rect(x / 2 - 6, y, 1, 1, "#7a4a30");
+			brush.rect(x / 2 + 6, y, 1, 1, "#7a4a30");
+			if (Math.round(y) % 4 === 0) brush.rect(x / 2 - 5, y, 11, 1, "#b57a4a");
+		}
+		const y = bottom - 6 + Math.sin(scene.time * 0.5) * 6;
+		robots.lab(x, y, 0, {
+			blink: scene.beat % 29 === 0,
+			still: true,
+			near: layout.nap.foot,
+		});
+		brush.rect(
+			x / 2 + 9 + Math.sin(scene.time * 9) * 3,
+			y / 2 - 12,
+			5,
+			3,
+			"#fff6d8",
+		);
+		if (chance(2, seconds))
+			scene.sparkle(x / 2 + 12, y / 2 - 13, "#fff", 1, 0.3);
+	}
+
+	function drawArcade() {
+		if (!layout.arcadePlayer) return;
+		const { screen, lights } = layout.arcadePlayer;
+		for (let i = 0; i < 5; i++) {
+			const on = (Math.floor(scene.time * 4) + i) % 5 < 2;
+			brush.rect(
+				lights[0] / 2 + i * 4,
+				lights[1] / 2 - (i > 2 ? 1 : 0),
+				2,
+				3,
+				on ? ARCADE[i] : "#3a3d4c",
+			);
+		}
+		const [x, y] = [Math.round(screen[0] / 2), Math.round(screen[1] / 2)];
+		brush.rect(x - 6, y - 5, 13, 10, "#101630");
+		const paddle = (scene.time * 9) % 20;
+		brush.rect(
+			x - 5 + Math.floor(paddle < 10 ? paddle : 20 - paddle),
+			y + 3,
+			3,
+			1,
+			"#5ad1c5",
+		);
+		for (let i = 0; i < 4; i++)
+			if ((Math.floor(scene.time / 1.3) + i) % 5)
+				brush.rect(x - 5 + i * 3, y - 4, 2, 1, ARCADE[i === 3 ? 4 : i]);
+		brush.rect(
+			x - 4 + Math.round(Math.abs(Math.sin(scene.time * 1.9)) * 9),
+			y + 2 - Math.round(Math.abs(Math.sin(scene.time * 2.7)) * 5),
+			1,
+			1,
+			"#fff",
+		);
+	}
+
+	function drawSleepingRobot([x, y]: Point) {
+		drawShadow(scene, x, y);
+		robots.studio(x, y, 0, { idle: true, asleep: true });
+		brush.rect(x / 2 - 5, y / 2 - 37, 10, 4, "#23263d");
+		brush.rect(x / 2 + 5, y / 2 - 36, 1, 2, "#23263d");
+		for (let bar = 0; bar < Math.floor(scene.time * 1.5) % 4; bar++)
+			brush.rect(x / 2 - 4 + bar * 3, y / 2 - 36, 2, 2, "#8df07a");
+	}
+
+	function drawDish() {
+		const [x, y] = [layout.dish[0] / 2, layout.dish[1] / 2];
+		for (let wave = 0; wave < 2; wave++) {
+			const part = (scene.time * 0.6 + wave * 0.5) % 1;
+			const radius = 3 + part * 13;
+			brush.faded((1 - part) * (lit("shapens") ? 1 : 0.55), () => {
+				for (let angle = -1.9; angle < 0.35; angle += 0.16)
+					brush.rect(
+						x + Math.cos(angle) * radius,
+						y + Math.sin(angle) * radius,
+						1,
+						1,
+						"#7ff0ee",
+					);
+			});
+		}
+	}
+
+	// ---- campfire: heat rises cell by cell
+
+	const { columns, rows } = layout.fire;
+	const heat = new Uint8Array(columns * rows);
+	let fireBeat = -1;
+	function drawFire(seconds: number) {
+		const [x, y] = [layout.fire.at[0] / 2, layout.fire.at[1] / 2];
+		if (y <= scene.top || y - rows >= scene.bottom) return;
+		if (fireBeat !== scene.beat) {
+			fireBeat = scene.beat;
+			const { night, day } = scene.sky.mix;
+			const hottest = night > 0.3 ? 7 : day > 0.6 ? 3 : 5;
+			for (let column = 0; column < columns; column++) {
+				const burning =
+					column > 0 && column < columns - 1 && Math.random() < 0.8;
+				heat[(rows - 1) * columns + column] = burning
+					? hottest + (Math.random() < 0.4 ? 0 : -1)
+					: 0;
+			}
+			for (let row = 0; row < rows - 1; row++) {
+				for (let column = 0; column < columns; column++) {
+					const below = heat[(row + 1) * columns + column];
+					const drift = Math.floor(Math.random() * 3) - 1;
+					heat[
+						row * columns + Math.max(0, Math.min(columns - 1, column + drift))
+					] = Math.max(0, below - (Math.random() < 0.5 ? 1 : 0));
+				}
+			}
+		}
+		if (layout.fire.logs) {
+			brush.rect(x - 6, y - 1, 12, 2, "#5b3524");
+			brush.rect(x - 4, y - 2, 8, 1, "#7d4a30");
+		}
+		heat.forEach((level, i) => {
+			if (level)
+				brush.rect(
+					x - (columns >> 1) + (i % columns),
+					y - rows + Math.floor(i / columns) - 1,
+					1,
+					1,
+					FIRE[level],
+				);
+		});
+		if (chance(3, seconds)) scene.sparkle(x, y - rows, "#fbb740", 1, 0.8);
+	}
+
+	// ---- the jetpack robot, who flies about and repairs what visitors break
+
+	const jet = {
+		x: layout.jetpack[0][0],
+		y: layout.jetpack[0][1],
+		trip: 0,
+		repairing: false,
+	};
+	function flyJetpack(seconds: number) {
+		const crater = terrain.crater();
+		let target: { x: number; y: number };
+		if (crater && terrain.quiet() > 1.2)
+			target = { x: crater.x * 2 + 26, y: crater.y * 2 - 6 };
+		else {
+			jet.trip += seconds * (lit("bloxed") ? 0.3 : 0.09);
+			const { at } = thereAndBack(jet.trip);
+			const part = at * at * (3 - 2 * at);
+			const [from, to] = layout.jetpack;
+			target = {
+				x: from[0] + (to[0] - from[0]) * part,
+				y: from[1] + (to[1] - from[1]) * part - Math.sin(part * Math.PI) * 36,
+			};
+		}
+		const [toX, toY] = [target.x - jet.x, target.y - jet.y];
+		const distance = Math.hypot(toX, toY);
+		const step = Math.min(distance, seconds * (crater ? 560 : 240));
+		if (distance > 0.1) {
+			jet.x += (toX / distance) * step;
+			jet.y += (toY / distance) * step;
+		}
+		jet.repairing = crater !== null && distance < 8;
+		robots.lab(jet.x, jet.y + Math.sin(scene.time * 3) * 3, scene.beat, {
+			flying: true,
+			near: Math.max(jet.y, layout.horizon + 120),
+		});
+		if (jet.repairing && terrain.quiet() > 3.2) {
+			brush.faded(0.4 + 0.2 * Math.sin(scene.time * 20), () => {
+				for (let i = 0; i < 9; i++)
+					brush.rect(
+						jet.x / 2 - 9 - i * 1.2,
+						jet.y / 2 - 8 + i * 0.6,
+						2,
+						1,
+						"#7ff0ee",
+					);
+			});
+		}
+	}
+
+	// ---- small things that come and go
+
+	const puffs: { x: number; y: number; age: number }[] = [];
+	const chimneyFeet = layout.chimneys.map(([x, y]) =>
+		terrain.footAt(x / 2, y / 2),
+	);
+	function smoke(seconds: number) {
+		if (chance(lit("left") ? 14 : 7, seconds)) {
+			const i = Math.floor(Math.random() * layout.chimneys.length);
+			const [x, y] = layout.chimneys[i];
+			puffs.push({
+				x: x / 2 + depth.shift(chimneyFeet[i], scene.camera),
+				y: y / 2,
+				age: 0,
+			});
+		}
+		for (let i = puffs.length - 1; i >= 0; i--) {
+			const puff = puffs[i];
+			puff.age += seconds;
+			puff.y -= seconds * 7;
+			puff.x += seconds * (3 + Math.sin(scene.time + puff.y * 0.1) * 3);
+			if (puff.age > 3.4) {
+				puffs.splice(i, 1);
+				continue;
+			}
+			const radius = 1 + puff.age * 1.5;
+			brush.faded(0.42 * (1 - puff.age / 3.4), () =>
+				brush.ellipse(puff.x, puff.y, radius, radius, "#e9dcec"),
+			);
+		}
+	}
+
+	/** Macroni's cursor, moving and clicking by itself. */
+	function drawCursor() {
+		brush.offset = depth.shift(layout.arch.foot, scene.camera);
+		const speed = lit("macroni") ? 3 : 1;
+		const time = scene.time * speed;
+		const click = time % 3.2;
+		const x = Math.round(
+			(layout.cursor[0] +
+				Math.sin(time * 0.7) * 34 +
+				Math.sin(time * 1.7) * 9) /
+				2,
+		);
+		const y =
+			Math.round((layout.cursor[1] - 24 + Math.cos(time * 0.9) * 12) / 2) +
+			(click < 0.15 ? 2 : 0);
+		const length = wideScene ? 15 : 18;
+		for (let i = 0; i < length; i++) {
+			const across = Math.round(i * 0.68) + 1;
+			brush.rect(x - 1, y + i, across + 2, 1, "#1b1d33");
+			if (i > 0 && i < length - 1) brush.rect(x, y + i, across, 1, "#fff");
+		}
+		for (let i = 0; i < 6; i++) {
+			brush.rect(x + 3 + (i >> 1), y + length - 2 + i, 5, 1, "#1b1d33");
+			if (i < 5) brush.rect(x + 4 + (i >> 1), y + length - 2 + i, 3, 1, "#fff");
+		}
+		if (click < 0.5) {
+			const radius = 3 + click * 20;
+			for (let i = 0; i < 8; i++)
+				brush.rect(
+					x + Math.cos((i * Math.PI) / 4) * radius,
+					y + Math.sin((i * Math.PI) / 4) * radius,
+					1,
+					1,
+					"#fff",
+				);
+		}
+		brush.offset = 0;
+	}
+
+	let fish: { x: number; y: number; direction: 1 | -1; part: number } | null =
+		null;
+	let nextFish = 3;
+	function jumpFish(seconds: number) {
+		if (!fish && scene.time > nextFish) {
+			nextFish = scene.time + random(5, 11);
+			const spot = terrain.someWater(scene.top + 8, scene.bottom - 8);
+			const direction = Math.random() < 0.5 ? -1 : 1;
+			if (
+				spot &&
+				terrain.isWater(spot.x + direction * 18, spot.y) &&
+				terrain.isWater(spot.x + direction * 9, spot.y)
+			) {
+				fish = { ...spot, direction, part: 0 };
+				terrain.ripple(spot.x, spot.y, 2.2, 2);
+			}
+		}
+		if (!fish) return;
+		brush.offset = depth.shift(fish.y * 2, scene.camera);
+		fish.part += seconds * 1.25;
+		const { direction, part } = fish;
+		const x = fish.x + direction * 18 * part;
+		const y = fish.y - Math.sin(part * Math.PI) * 15;
+		const tilt = Math.round(-Math.cos(part * Math.PI) * 2);
+		brush.rect(x - 3, y, 7, 3, "#ff9d6b");
+		brush.rect(x - 2, y - 1, 5, 1, "#ffc08f");
+		brush.rect(x - direction * 5, y - tilt - 1, 2, 4, "#e2724f");
+		brush.rect(x + direction * 3, y, 1, 1, "#1b1d33");
+		if (part >= 1) {
+			terrain.ripple(x, fish.y, 2.6, 2);
+			scene.sparkle(x, fish.y, "#d8f4ec", 5);
+			fish = null;
+		}
+		brush.offset = 0;
+	}
+
+	/** Japanese letters float out of the Ogling book and turn into English ones. */
+	const letters: {
+		x: number;
+		y: number;
+		from: string;
+		to: string;
+		part: number;
+		sway: number;
+	}[] = [];
+	let nextLetter = 0;
+	function floatLetters(seconds: number) {
+		if (scene.time > nextLetter) {
+			nextLetter = scene.time + (lit("ogling") ? 0.16 : 1.5);
+			letters.push({
+				x:
+					layout.bookPages[0] +
+					depth.shift(layout.reader.foot, scene.camera) * 2 +
+					random(-30, 34),
+				y: layout.bookPages[1],
+				from: pick([..."あ読まんが絵ねこ"]),
+				to: pick([..."AREADMNGC"]),
+				part: 0,
+				sway: random(-14, 14),
+			});
+		}
+		const { target } = brush;
+		target.textAlign = "center";
+		target.font = "bold 9px sans-serif";
+		for (let i = letters.length - 1; i >= 0; i--) {
+			const letter = letters[i];
+			letter.part += seconds * 0.42;
+			if (letter.part > 1) {
+				letters.splice(i, 1);
+				continue;
+			}
+			const translated = letter.part >= 0.45;
+			const text = translated ? letter.to : letter.from;
+			const [x, y] = [
+				(letter.x + letter.sway * Math.sin(letter.part * 5)) / 2,
+				(letter.y - letter.part * 110) / 2,
+			];
+			target.globalAlpha = letter.part > 0.7 ? (1 - letter.part) / 0.3 : 1;
+			target.fillStyle = "#1b2550";
+			target.fillText(text, x + 1, y + 1);
+			target.fillStyle = translated ? "#fada5e" : "#fff";
+			target.fillText(text, x, y);
+		}
+		target.globalAlpha = 1;
+	}
+
+	let cardLeft = 0;
+	let cardTaps = 0;
+	function drawCard(seconds: number) {
+		if (cardLeft <= 0) return;
+		brush.offset = depth.shift(layout.buried[1], scene.camera);
+		cardLeft -= seconds;
+		const x = layout.buried[0] / 2;
+		const y = layout.buried[1] / 2 - 22 - Math.min(1, (5 - cardLeft) * 2) * 14;
+		const turn = Math.cos(scene.time * 4);
+		const half = Math.max(1, Math.abs(turn) * 13);
+		for (let row = -18; row < 18; row++) {
+			const hue = (scene.time * 160 + row * 9 + (turn > 0 ? 0 : 120)) % 360;
+			brush.rect(
+				x - half,
+				y + row,
+				Math.round(half * 2),
+				1,
+				`hsl(${hue} 75% ${row < -16 || row > 15 ? 30 : 74}%)`,
+			);
+		}
+		if (turn > 0.25) drawBruh(brush, x * 2, (y + 10) * 2, 10, 0, turn, 1);
+		if (chance(14, seconds))
+			scene.sparkle(x + random(-12, 12), y + random(-16, 16), "#fff", 1, 0.4);
+		brush.offset = 0;
+	}
+
+	// ---- signs
+
+	function drawSign({ id, x, y, width, height, board }: Sign) {
+		const left = Math.round(x / 2 - width / 2);
+		const ground = Math.round(y / 2);
+		brush.target.drawImage(
+			board,
+			left + brush.offset,
+			ground - height - (lit(id) ? 2 : 0),
+		);
+		for (const post of [left + 8, left + width - 10]) {
+			for (let blade = -3; blade < 4; blade++)
+				brush.rect(
+					post + blade,
+					ground - 1 - (blade & 1) - (blade === 0 ? 1 : 0),
+					1,
+					3,
+					blade % 2 ? "#4d8a3a" : "#6aa84a",
+				);
+		}
+	}
+
+	// ---- light at night
+
+	const windowFeet = layout.windows.map(([x, y]) =>
+		terrain.footAt(x / 2, y / 2),
+	);
+	const fireflies = Array.from({ length: wideScene ? 26 : 44 }, () => {
+		const index = pick(terrain.grass as unknown as number[]);
+		return {
+			x: index % scene.width,
+			y: Math.floor(index / scene.width),
+			beat: random(0, 6),
+		};
+	});
+
+	function drawNightLights() {
+		const { night } = scene.sky.mix;
+		if (night <= 0.02) return;
+		const { target } = brush;
+		target.globalCompositeOperation = "source-atop";
+		target.globalAlpha = night * 0.2;
+		target.fillStyle = "#2a3a8c";
+		target.fillRect(0, scene.top, scene.width, scene.bottom - scene.top);
+		target.globalCompositeOperation = "source-over";
+		const glow = (
+			x: number,
+			y: number,
+			radiusX: number,
+			radiusY: number,
+			strength: number,
+			color: string,
+		) => {
+			target.globalAlpha = night * strength;
+			brush.ellipse(x, y, radiusX, radiusY, color);
+		};
+		const { camera, time } = scene;
+		if (layout.chargingDock) {
+			const slide = depth.shift(terrain.footOf("caps"), camera);
+			for (const [x, y] of layout.chargingDock.lamps)
+				for (const [radius, strength] of [
+					[12, 0.12],
+					[6, 0.22],
+				])
+					glow(x / 2 + slide, y / 2, radius, radius, strength, "#5af0e0");
+		}
+		for (const { x, y, width, height } of signs) {
+			for (const size of [1, 0.7])
+				glow(
+					x / 2 + depth.shift(y, camera),
+					y / 2 - height + 10,
+					width * 0.62 * size,
+					20 * size,
+					0.05,
+					WARM,
+				);
+		}
+		const flicker = (x: number) => 1 + Math.sin(time * 6 + x) * 0.14;
+		layout.windows.forEach(([x, y], i) => {
+			for (const [radius, strength] of [
+				[13, 0.1],
+				[8, 0.16],
+				[4, 0.4],
+			])
+				glow(
+					x / 2 + depth.shift(windowFeet[i], camera),
+					y / 2,
+					radius,
+					radius * 0.9,
+					strength * flicker(x),
+					WARM,
+				);
+		});
+		const [fireX, fireY] = layout.fire.at;
+		for (const [radius, strength] of [
+			[34, 0.1],
+			[22, 0.14],
+			[11, 0.2],
+		])
+			glow(
+				fireX / 2 + depth.shift(fireY, camera),
+				fireY / 2 - 5,
+				radius,
+				radius * 0.9,
+				strength * flicker(fireX),
+				WARM,
+			);
+		for (const { x, y, big } of robots.redLights)
+			for (const [radius, strength] of big
+				? [
+						[9, 0.12],
+						[5, 0.22],
+					]
+				: [
+						[5, 0.1],
+						[3, 0.2],
+					])
+				glow(x, y, radius, radius, strength, "#ff2a2e");
+		for (const { x, y, beat } of fireflies) {
+			const shine = Math.sin(time * 1.7 + beat);
+			if (shine <= 0.1) continue;
+			target.globalAlpha = shine * night;
+			brush.rect(
+				x + depth.shift(y * 2, camera) + Math.sin(time * 0.6 + beat) * 6,
+				y - 3 + Math.cos(time * 0.8 + beat) * 4,
+				1,
+				1,
+				"#eaff8a",
+			);
+		}
+		target.globalAlpha = 1;
+	}
+
+	// ---- everyone at work
+
+	let courierTrip = 0.3;
+	let patrolTrip = 0.3;
+
+	return {
+		signs,
+
+		/** Line up everything that stands in the world, each at its own foot line. */
+		stand(seconds: number) {
+			const { beat, time } = scene;
+			millAngle += seconds * (lit("mints") ? 7 : 1.1);
+			scene.at(terrain.footOf("mill") + 0.1, drawMill);
+			scene.at(terrain.footOf("shop") + 0.1, () => drawBillboard(seconds));
+			scene.at(terrain.footOf("shop") + 0.2, drawConveyor);
+			scene.at(terrain.footOf("book") + 0.1, drawBookEyes);
+			scene.at(terrain.footOf("dome") + 0.1, drawDish);
+			scene.at(layout.nap.foot + 0.2, () => drawLadder(seconds));
+			scene.at(layout.fire.at[1] + 2, () => drawFire(seconds));
+
+			const busy = lit("shapens");
+			layout.benches.forEach(([x, y], i) =>
+				scene.at(y, () => {
+					const jump = busy ? Math.abs(Math.sin(time * 9 + i)) * 12 : 0;
+					robots.lab(x, y - jump, busy ? beat + i : 0, {
+						blink: beat % 23 === i * 5,
+						near: y,
+					});
+					if (chance(busy ? 9 : 1.2, seconds))
+						scene.sparkle(x / 2 + 8, y / 2 - 8, "#7ff0ee", 2, 0.8);
+				}),
+			);
+			if (layout.campRobots) {
+				const { studio, lab } = layout.campRobots;
+				scene.at(studio[1], () =>
+					robots.studio(studio[0], studio[1], 0, {
+						blink: beat % 19 === 0,
+						idle: true,
+					}),
+				);
+				scene.at(lab[1], () =>
+					robots.lab(lab[0], lab[1], 0, { blink: beat % 19 === 4 }),
+				);
+			}
+
+			courierTrip += seconds * (lit("bloxed", "left") ? 0.17 : 0.06);
+			layout.couriers.forEach((path, i) => {
+				const { at, going } = thereAndBack(
+					courierTrip * (i ? 0.7 : 1) + i * 0.8,
+				);
+				const { x, y } = along(path, at);
+				scene.at(y, () => {
+					drawShadow(scene, x, y);
+					robots.studio(x, y, beat + i, {
+						carrying: going,
+						blink: beat % 27 === i,
+					});
+				});
+			});
+			if (layout.arcadePlayer) {
+				const [x, y] = layout.arcadePlayer.at;
+				scene.at(y, () => {
+					drawShadow(scene, x, y);
+					robots.studio(x, y, 0, {
+						fromBehind: true,
+						pressing: true,
+						idle: true,
+					});
+				});
+				scene.at(terrain.footOf("arcade") + 0.2, drawArcade);
+			}
+			if (layout.chargingDock) {
+				const { at } = layout.chargingDock;
+				scene.at(at[1], () => drawSleepingRobot(at));
+			}
+
+			patrolTrip += seconds * 0.035;
+			const leftward =
+				layout.patrol[0][0] > layout.patrol[layout.patrol.length - 1][0];
+			for (let i = 0; i < 3; i++) {
+				const { at, going } = thereAndBack(patrolTrip + i * 0.3);
+				const { x, y } = along(layout.patrol, at);
+				scene.at(y, () => {
+					drawShadow(scene, x, y);
+					if (i === 1) robots.dog(x, y, beat, leftward === going ? -1 : 1);
+					else robots.lab(x, y, beat + i, { blink: beat % 31 === i });
+				});
+			}
+
+			scene.at(layout.buried[1] - 40, () => {
+				if (cardLeft > 0) return;
+				const [x, y] = [layout.buried[0] / 2, layout.buried[1] / 2];
+				for (let i = -3; i <= 3; i++) {
+					brush.rect(x + i, y + i * 0.6, 1, 1, "#c0604a");
+					brush.rect(x + i, y - i * 0.6, 1, 1, "#c0604a");
+				}
+			});
+			for (const sign of signs) {
+				// The floating cubes hang in front of the ground their own sign stands on.
+				const foot = sign.id === "bloxed" && wideScene ? 640 : sign.y;
+				scene.at(foot, () => {
+					brush.offset = depth.shift(sign.y, scene.camera);
+					drawSign(sign);
+				});
+			}
+		},
+
+		/** Things in the air, in front of everything that stands. */
+		float(seconds: number) {
+			flyJetpack(seconds);
+			smoke(seconds);
+			drawCursor();
+		},
+		repairing: () => jet.repairing,
+		jumpFish,
+		floatLetters,
+		drawCard,
+		drawNightLights,
+
+		glitch() {
+			glitch = 0.5;
+		},
+		/** Two taps near the buried spot bring the card up. */
+		digAt(x: number, y: number) {
+			const [left, top] = [
+				layout.buried[0] + depth.shift(layout.buried[1], scene.camera) * 2,
+				layout.buried[1],
+			];
+			if (cardLeft > 0 || Math.hypot(left - x, top - y) >= 34) return;
+			cardTaps++;
+			if (cardTaps < 2) return;
+			cardLeft = 5;
+			cardTaps = 0;
+		},
+		cardShowing: () => cardLeft > 0,
+	};
+}

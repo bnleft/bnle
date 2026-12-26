@@ -1,0 +1,15 @@
+---
+import World from "@/components/World.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout>
+	<World asleep />
+	<pre id="results" style="position:fixed;inset:auto 0 0 0;max-height:60vh;overflow:auto;background:white;color:black;font:12px monospace;padding:8px;z-index:9"></pre>
+</BaseLayout>
+
+<script>
+	import { runChecks } from "./checks";
+
+	runChecks();
+</script>

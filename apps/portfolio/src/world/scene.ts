@@ -1,0 +1,54 @@
+import type { ProjectId } from "@/data/links";
+import type { Brush } from "./brush";
+import type { Sky } from "./clock";
+import type { Depth } from "./depth";
+import type { Layout } from "./layout";
+import type { Terrain } from "./terrain";
+
+/** What every part of the world shares. Lengths are picture pixels unless they come from the layout. */
+export type Scene = {
+	layout: Layout;
+	depth: Depth;
+	width: number;
+	height: number;
+	horizon: number;
+	brush: Brush;
+	terrain: Terrain;
+	/** Seconds the world has been running. */
+	time: number;
+	/** Six a second, for anything that moves in steps. */
+	beat: number;
+	/** How far the view has moved from the middle. */
+	camera: number;
+	sky: Sky;
+	/** The first and last rows on screen. Nothing outside them is worth drawing. */
+	top: number;
+	bottom: number;
+	pointer: { x: number; y: number; over: boolean };
+	/** The project being pointed at, by its sign or its landmark. */
+	lit: ProjectId | null;
+	/** 0 upright, 1 fully tipped to the left. */
+	lean: number;
+	/** Draw something at its place in the crowd: things further down the picture hide things further up. */
+	at(foot: number, draw: () => void): void;
+	/** Pop up a word at a spot in world units. */
+	say(x: number, y: number, text: string): void;
+	sparkle(
+		x: number,
+		y: number,
+		color: string,
+		count?: number,
+		lift?: number,
+	): void;
+};
+
+export const random = (from: number, to: number) =>
+	from + Math.random() * (to - from);
+export const pick = <T>(list: readonly T[]) =>
+	list[Math.floor(Math.random() * list.length)] as T;
+
+/** Walk back and forth: turns ever-growing time into 0 → 1 → 0. */
+export const thereAndBack = (time: number) => {
+	const part = time % 2;
+	return { at: part < 1 ? part : 2 - part, going: part < 1 };
+};

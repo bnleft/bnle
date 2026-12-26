@@ -5,7 +5,8 @@
 		"dev": "bruhs-theme-fonts && astro dev",
 		"build": "bruhs-theme-fonts && astro build",
 		"preview": "astro preview",
-		"check": "biome check --write && bruhs-theme-lint src"
+		"check": "biome check --write && bruhs-theme-lint src --ignore src/world/ && pnpm test",
+		"test": "node --test 'test/*.test.ts'"
 	},
 	"dependencies": {
 		"@astrojs/sitemap": "3.4.1",

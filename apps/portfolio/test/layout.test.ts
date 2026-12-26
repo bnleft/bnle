@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { profiles, projects } from "../src/data/links.ts";
+import { depthOf } from "../src/world/depth.ts";
+import { type Kind, layouts, signSize } from "../src/world/layout.ts";
+
+type Box = {
+	name: string;
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+};
+const kinds: Kind[] = ["wide", "tall"];
+const apart = (a: Box, b: Box) =>
+	a.right <= b.left ||
+	b.right <= a.left ||
+	a.bottom <= b.top ||
+	b.bottom <= a.top;
+
+function signs(kind: Kind, camera = 0): Box[] {
+	const layout = layouts[kind];
+	const { shift } = depthOf(layout);
+	return projects.map(({ id, name }) => {
+		const [x, y] = layout.signs[id];
+		const { width, height } = signSize(name);
+		const middle = x / 2 + shift(y, camera);
+		return {
+			name,
+			left: middle - width / 2,
+			right: middle + width / 2,
+			top: y / 2 - height,
+			bottom: y / 2,
+		};
+	});
+}
+
+function signpost(kind: Kind, camera = 0): Box {
+	const objects = JSON.parse(
+		readFileSync(
+			new URL(`../src/assets/world/${kind}/objects.json`, import.meta.url),
+			"utf8",
+		),
+	);
+	const [name, foot, x, y, width, height] = objects.find(
+		([object]: [string]) => object === "post",
+	);
+	const left = x + depthOf(layouts[kind]).shift(foot, camera);
+	return { name, left, right: left + width, top: y, bottom: y + height };
+}
+
+for (const kind of kinds) {
+	const layout = layouts[kind];
+	const [width, height] = [layout.width / 2, layout.height / 2];
+
+	test(`${kind}: signs keep clear of each other and of the signpost, wherever the view is`, () => {
+		for (const camera of kind === "wide" ? [-212, 0, 212] : [-12, 0, 12]) {
+			const boxes = [...signs(kind, camera), signpost(kind, camera)];
+			boxes.forEach((a, i) => {
+				for (const b of boxes.slice(i + 1))
+					assert.ok(apart(a, b), `${a.name} touches ${b.name}`);
+			});
+		}
+	});
+
+	test(`${kind}: every sign and plank is inside the picture`, () => {
+		for (const box of [...signs(kind), signpost(kind)]) {
+			assert.ok(
+				box.left >= 0 &&
+					box.right <= width &&
+					box.top >= 0 &&
+					box.bottom <= height,
+				box.name,
+			);
+		}
+	});
+
+	test(`${kind}: one plank for each profile`, () =>
+		assert.equal(layout.planks.length, profiles.length));
+}
+
+/** How far apart planks are on screen, and how tall a sign's link is, with 8 px of extra reach on each side. */
+const pitch = (kind: Kind, scale: number) => {
+	const ys = layouts[kind].planks.map(([, y]) => y);
+	return (((ys[ys.length - 1] ?? 0) - (ys[0] ?? 0)) / (ys.length - 1)) * scale;
+};
+const signHeight = (scale: number) =>
+	signSize("Shapens").height * 2 * scale + 16;
+
+test("links are big enough for a finger at every size", () => {
+	const tall = (window: number) => window / layouts.tall.width;
+	assert.ok(pitch("tall", tall(390)) >= 36);
+	assert.ok(pitch("tall", tall(320)) >= 29.5);
+	assert.ok(pitch("wide", 640 / layouts.wide.height) >= 36);
+	assert.ok(signHeight(tall(360)) >= 44);
+	assert.ok(signHeight(tall(320)) >= 40);
+	assert.ok(signHeight(640 / layouts.wide.height) >= 44);
+});
+
+test("near things move less with the view, and look bigger", () => {
+	for (const kind of kinds) {
+		const layout = layouts[kind];
+		const depth = depthOf(layout);
+		const [far, close] = [layout.horizon + 20, layout.height - 20];
+		assert.ok(
+			Math.abs(depth.shift(far, 200)) > Math.abs(depth.shift(close, 200)),
+		);
+		assert.ok(depth.radius(far) < depth.radius(close));
+		assert.ok(depth.size(far) < depth.size(close));
+	}
+});

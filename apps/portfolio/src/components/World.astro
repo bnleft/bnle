@@ -1,0 +1,148 @@
+---
+import { destination, profiles, projects } from "@/data/links";
+import { type Light, skyAt } from "@/world/clock";
+import { sunButtonHeight, sunHeight } from "@/world/depth";
+import { layouts, signSize } from "@/world/layout";
+import { stillTimes } from "@/world/stills";
+import "@/world/world.css";
+
+type Props = {
+	/** Leave the world asleep, for the check page to wake up by hand. */
+	asleep?: boolean;
+};
+const { asleep = false } = Astro.props;
+
+const stills = import.meta.glob<string>(
+	"../assets/world/{wide,tall}/still-*.webp",
+	{
+		eager: true,
+		query: "?url",
+		import: "default",
+	},
+);
+const icons = import.meta.glob<string>("../assets/*.svg", {
+	eager: true,
+	query: "?url",
+	import: "default",
+});
+
+const kinds = ["wide", "tall"] as const;
+const lights: Light[] = ["day", "sunset", "night"];
+const percent = (part: number) => `${(part * 100).toFixed(3)}%`;
+/** The same values for both worlds. The stylesheet picks one, so links are in place without any script. */
+const style = (values: (kind: "wide" | "tall") => Record<string, string>) =>
+	kinds
+		.flatMap((kind) =>
+			Object.entries(values(kind)).map(
+				([name, value]) => `--${kind}-${name}:${value}`,
+			),
+		)
+		.join(";");
+
+const sceneStyle = style((kind) => {
+	const layout = layouts[kind];
+	return Object.fromEntries(
+		lights.flatMap((light) => {
+			const sun = sunHeight(layout, skyAt(stillTimes[light]).altitude);
+			return [
+				[
+					light,
+					`url("${stills[`../assets/world/${kind}/still-${light}.webp`] ?? ""}")`,
+				],
+				[
+					`sun-${light}`,
+					percent((sunButtonHeight(layout, sun) * 2) / layout.height),
+				],
+			];
+		}),
+	);
+});
+
+const signs = projects.map((project) => {
+	const { width, height } = signSize(project.name);
+	const byStudio = project.studio && project.id !== "left";
+	return {
+		...project,
+		label: `${project.name}${byStudio ? ", by Left Automated" : ""}. `,
+		side:
+			layouts.tall.signs[project.id][0] > layouts.tall.width * 0.55
+				? "from-right"
+				: "from-left",
+		style: style((kind) => {
+			const layout = layouts[kind];
+			const [x, y] = layout.signs[project.id];
+			return {
+				x: percent(x / layout.width),
+				y: percent((y - (height + 1) * 2) / layout.height),
+				w: percent(((width + 4) * 2) / layout.width),
+				h: percent(((height + 1) * 2) / layout.height),
+			};
+		}),
+	};
+});
+
+const planks = profiles.map((profile, i) => ({
+	...profile,
+	style: `${style((kind) => {
+		const layout = layouts[kind];
+		const [x, y, tilt, width] = layout.planks[i] ?? [0, 0, 0, 0];
+		return {
+			x: percent(x / layout.width),
+			y: percent(y / layout.height),
+			w: percent(width / layout.width),
+			tilt: `${tilt}deg`,
+		};
+	})};--icon:url("${icons[`../assets/${profile.icon}.svg`]}")`,
+}));
+
+// Runs before anything is drawn, so the first picture is already in the right light.
+const pickLight = `document.documentElement.dataset.light=(${skyAt})(new Date()).light`;
+const lookAtMiddle =
+	"{const v=document.querySelector('.world .view');v.scrollLeft=(v.scrollWidth-v.clientWidth)/2}";
+---
+
+<script is:inline set:html={pickLight} />
+<main class="world" data-world data-asleep={asleep ? "" : undefined}>
+	<div class="view" data-view>
+		<div class="scene" style={sceneStyle}>
+			<div class="stage" data-stage>
+				<div class="still"></div>
+				<canvas aria-hidden="true"></canvas>
+				<h1 class="sr-only">Bryant Le</h1>
+				<button class="sun" type="button" data-sun hidden aria-label="Send the sun down, or bring it back"></button>
+				<h2 class="sr-only" id="projects">Projects</h2>
+				<ul role="list" aria-labelledby="projects">
+					{signs.map(({ id, href, label, description, side, style }) => (
+						<li>
+							<a class:list={["sign", side]} href={href} style={style} target="_blank" rel="noopener noreferrer"
+								data-sign={id} data-link-type="project" data-destination={destination(href)}>
+								<span class="sr-only">{label}</span>
+								<span class="caption">{description}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+				<nav aria-label="Social profiles">
+					{planks.map(({ name, href, style }) => (
+						<a class="plank" href={href} style={style} target="_blank" rel="noopener noreferrer"
+							data-plank data-link-type="profile" data-destination={name}>
+							<i aria-hidden="true"></i>{name}
+						</a>
+					))}
+				</nav>
+				<div class="say" data-say aria-hidden="true"></div>
+			</div>
+		</div>
+	</div>
+	<button class="control look left" type="button" data-look="-1" aria-label="Look left" hidden></button>
+	<button class="control look right" type="button" data-look="1" aria-label="Look right" hidden></button>
+	<button class="control pause" type="button" data-pause aria-label="Pause the world" aria-pressed="false" hidden></button>
+</main>
+<script is:inline set:html={lookAtMiddle} />
+
+<script>
+	import { startView } from "@/world/view";
+
+	const world = document.querySelector<HTMLElement>("[data-world]:not([data-asleep])");
+	if (world) startView(world);
+</script>
