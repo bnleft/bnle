@@ -268,7 +268,7 @@ export const wideMap: WorldMap = {
 
 		// ---- Bruhs tropical beach
 		{ id: "sea_b1", sprite: "sea_rock_a", x: 1588, y: 519 },
-		{ id: "palm_1", sprite: "palm", x: 1720, y: 483, landmark: "bruhs" },
+		{ id: "palm_1", sprite: "palm", x: 1708, y: 470, landmark: "bruhs" },
 		{ id: "hut", sprite: "hut", x: 1814, y: 487, landmark: "bruhs" },
 		{
 			id: "palm_2",
@@ -283,7 +283,7 @@ export const wideMap: WorldMap = {
 			sprite: "beach",
 			x: 1744,
 			y: 518,
-			foot: 480,
+			foot: 490,
 			landmark: "bruhs",
 		},
 		{ id: "rock_b", sprite: "rock", x: 1863, y: 556 },

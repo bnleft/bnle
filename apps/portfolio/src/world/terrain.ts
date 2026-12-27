@@ -120,12 +120,14 @@ function smin(a: number, b: number, k: number) {
 	return Math.min(a, b) - h * h * k * 0.25;
 }
 
-/** Signed distance to a single ellipse (negative inside, ~pixels outside). */
+/** Signed Euclidean distance approximation to a single ellipse (exact on both axes & rim). */
 function ellipseSdf(x: number, y: number, [cx, cy, rx, ry]: Blob) {
-	const dx = (x - cx) / rx;
-	const dy = (y - cy) / ry;
-	const d = Math.hypot(dx, dy);
-	return (d - 1) * Math.min(rx, ry);
+	const nx = (x - cx) / rx;
+	const ny = (y - cy) / ry;
+	const k0 = Math.hypot(nx, ny);
+	if (k0 < 1e-4) return -Math.min(rx, ry);
+	const k1 = Math.hypot(nx / rx, ny / ry);
+	return (k0 * (k0 - 1)) / k1;
 }
 
 /** Smooth-union SDF of an island's lobes with multi-octave rocky coastline perturbation (native 1x). */
@@ -223,10 +225,10 @@ export async function createTerrain(
 	const islandBounds = map.islands.map((island) => {
 		let [minX, minY, maxX, maxY] = [width, height, 0, 0];
 		for (const [cx, cy, rx, ry] of island.blobs) {
-			minX = Math.min(minX, cx - rx - 38);
-			maxX = Math.max(maxX, cx + rx + 38);
-			minY = Math.min(minY, cy - ry - 38);
-			maxY = Math.max(maxY, cy + ry + island.cliff + 38);
+			minX = Math.min(minX, cx - rx - 44);
+			maxX = Math.max(maxX, cx + rx + 44);
+			minY = Math.min(minY, cy - ry - 44);
+			maxY = Math.max(maxY, cy + ry + island.cliff + 44);
 		}
 		return {
 			island,
