@@ -62,23 +62,26 @@ export async function runChecks() {
 	};
 	const still = query.get("still") as keyof typeof stillTimes | null;
 	if (still) {
-		const { world } = await fresh(0, true, true);
+		const isOg = query.has("og");
+		const { world } = await fresh(0, !isOg, !isOg);
 		world.inspect.setTime(stillTimes[still]);
 		for (let i = 0; i < 40; i++) world.frame(1 / 20);
-		// Keep only stationary bruhs in the still picture so roaming ones never ghost when the live canvas fades in.
-		const { scenery, residents } = world.inspect;
-		const stationary = new Set(["napper", "reader", "lounger", "camper"]);
-		const clear = residents.bruhs.filter(
-			(one) =>
-				stationary.has(one.role) &&
-				!scenery.signs.some(
-					(sign) =>
-						one.y >= sign.y &&
-						one.y < sign.y + 120 &&
-						Math.abs(one.x - sign.x) < sign.width + 60,
-				),
-		);
-		residents.bruhs.splice(0, residents.bruhs.length, ...clear);
+		if (!isOg) {
+			// Keep only stationary bruhs in the still picture so roaming ones never ghost when the live canvas fades in.
+			const { scenery, residents } = world.inspect;
+			const stationary = new Set(["napper", "reader", "lounger", "camper"]);
+			const clear = residents.bruhs.filter(
+				(one) =>
+					stationary.has(one.role) &&
+					!scenery.signs.some(
+						(sign) =>
+							one.y >= sign.y &&
+							one.y < sign.y + 120 &&
+							Math.abs(one.x - sign.x) < sign.width + 60,
+					),
+			);
+			residents.bruhs.splice(0, residents.bruhs.length, ...clear);
+		}
 		world.frame(0);
 		root.dataset["still"] = canvas.toDataURL("image/png");
 		results.remove();
