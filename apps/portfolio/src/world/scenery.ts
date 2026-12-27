@@ -590,10 +590,10 @@ export function createScenery(
 			for (let i = 0; i < 5; i++) {
 				const on = (Math.floor(scene.time * 4) + i) % 5 < 2;
 				brush.rect(
-					lights[0] / 2 + i * 4,
-					lights[1] / 2 - (i > 2 ? 1 : 0),
+					lights[0] / 2 + i * 3,
+					lights[1] / 2 - Math.round(i * 0.6),
 					2,
-					3,
+					2,
 					on ? ARCADE[i] : "#3a3d4c",
 				);
 			}

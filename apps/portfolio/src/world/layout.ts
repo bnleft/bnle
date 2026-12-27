@@ -187,7 +187,7 @@ export const wide: Layout = {
 			[1040, 1722],
 		],
 	],
-	arcadePlayer: { at: [552, 1676], screen: [528, 1418], lights: [480, 1316] },
+	arcadePlayer: { at: [552, 1676], screen: [528, 1418], lights: [452, 1344] },
 	chargingDock: {
 		at: [1152, 1608],
 		lamps: [

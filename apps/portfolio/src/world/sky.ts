@@ -562,7 +562,7 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			const dh = Math.round(item.h * scale);
 			const dx = Math.round(fx + slide);
 			if (dx + dw < scene.left || dx > scene.right) continue;
-			const dy = horizon - dh + 3;
+			const dy = horizon - dh + 8;
 			if (flip) {
 				target.save();
 				target.translate(dx + dw, dy);

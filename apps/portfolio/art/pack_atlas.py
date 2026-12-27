@@ -58,17 +58,28 @@ def chroma_clean(im: Image.Image, soft: bool = False) -> Image.Image:
     return Image.fromarray(out, "RGBA")
 
 
-def crop_cell(rgba: Image.Image, box: tuple[float, float, float, float], min_speck: int = 35) -> Image.Image:
+def crop_cell(
+    rgba: Image.Image,
+    box: tuple[float, float, float, float],
+    min_speck: int = 35,
+    largest_only: bool = False,
+) -> Image.Image:
     """Crop a fractional region (x0, y0, x1, y1) and trim tightly to non-transparent pixels."""
     w, h = rgba.size
     sub = rgba.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)))
-    arr = np.asarray(sub)
+    arr = np.asarray(sub).copy()
     alpha = arr[..., 3] > 0
+    if largest_only:
+        # Remove thin 1-3px detached antennas/specks on distant silhouettes, then keep only the main landmass.
+        alpha = nd.binary_opening(alpha, iterations=2)
     lab, n = nd.label(alpha)
-    if n > 1:
+    if n >= 1:
         sz = nd.sum(alpha, lab, range(n + 1))
-        keep = np.isin(lab, [i for i in range(1, n + 1) if sz[i] >= min_speck])
-        arr = arr.copy()
+        if largest_only:
+            best = int(np.argmax(sz[1:]) + 1)
+            keep = lab == best
+        else:
+            keep = np.isin(lab, [i for i in range(1, n + 1) if sz[i] >= min_speck])
         arr[~keep, 3] = 0
         sub = Image.fromarray(arr, "RGBA")
     bbox = sub.getbbox()
@@ -262,7 +273,7 @@ def main():
         path = os.path.join(SRC, fname)
         clean = chroma_clean(Image.open(path), soft=soft)
         for name, box, tw, th, foot_ratio in items:
-            raw = crop_cell(clean, box)
+            raw = crop_cell(clean, box, largest_only=name.startswith("far_"))
             sp = scale_sprite(raw, tw, th)
             sprites[name] = (sp, foot_ratio)
             print(f"  {name:12s} {sp.size[0]:3d}x{sp.size[1]:3d}")
