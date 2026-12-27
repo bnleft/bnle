@@ -676,15 +676,17 @@ export async function createTerrain(
 		);
 		groundSurface.restore();
 
-		// Mark walkable bridge deck SOLID so characters & taps treat it as solid wood, not water
+		// Mark bridge footprint (back rail + deck + front rail) SOLID so foam & ripples never bleed onto wood!
 		const deckSteps = Math.max(12, Math.round(span / 4));
+		const padTop = Math.round(dh * 0.52);
+		const padBot = Math.round(dh * 0.52);
 		for (let i = 0; i <= deckSteps; i++) {
 			const t = i / deckSteps;
 			const px = Math.round(ax + dx * t);
 			const py = Math.round(ay + dy * t);
-			for (let ry = py - bridge.deckHalf; ry <= py + bridge.deckHalf; ry++) {
+			for (let ry = py - padTop; ry <= py + padBot; ry++) {
 				if (ry < horizon || ry >= height) continue;
-				for (let rx = px - 6; rx <= px + 6; rx++) {
+				for (let rx = px - 12; rx <= px + 12; rx++) {
 					if (rx >= 0 && rx < width) material[ry * width + rx] = SOLID;
 				}
 			}
@@ -814,6 +816,19 @@ export async function createTerrain(
 	groundColors.set(bakedU32);
 	groundBase.set(bakedU32);
 	things.sort((a, b) => a.foot - b.foot);
+
+	// Filter out any foam spots later covered by 3D cliff stamps, bridge abutments, or bridge decks!
+	const liveFoam = foamSpots.filter(
+		(f) =>
+			f.y >= horizon &&
+			f.y + 2 < height &&
+			material[f.y * width + f.x] === WATER &&
+			material[(f.y + 2) * width + f.x] === WATER &&
+			material[f.y * width + Math.max(0, f.x - 3)] === WATER &&
+			material[f.y * width + Math.min(width - 1, f.x + 3)] === WATER,
+	);
+	foamSpots.length = 0;
+	foamSpots.push(...liveFoam);
 
 	// Collect water & grass lists for fast random splash / firefly lookup
 	const waterSample: number[] = [];
@@ -995,7 +1010,7 @@ export async function createTerrain(
 			}
 		}
 
-		// 3. Bobbing white coastal shoreline seafoam arcs
+		// 3. Bobbing white coastal shoreline seafoam arcs (strictly on open water pixels)
 		target.fillStyle =
 			night > 0.5 ? "rgba(176, 212, 255, 0.5)" : "rgba(242, 253, 255, 0.72)";
 		for (let i = 0; i < foamSpots.length; i++) {
@@ -1003,13 +1018,10 @@ export async function createTerrain(
 			if (f.y < top || f.y >= bottom || f.x < left || f.x >= right) continue;
 			const bob = Math.sin(time * 2.3 + f.phase);
 			if (bob < 0) continue;
+			const fy = Math.round(f.y + bob * 1.5);
+			if (!isWater(f.x, fy)) continue;
 			const slide = depth.shift(f.y * 2, camera);
-			target.fillRect(
-				f.x + slide - 3,
-				Math.round(f.y + bob * 1.5),
-				6 + Math.round(bob * 4),
-				2,
-			);
+			target.fillRect(f.x + slide - 3, fy, 6 + Math.round(bob * 4), 2);
 		}
 
 		// 4. Expanding crisp pixel water ripple rings
