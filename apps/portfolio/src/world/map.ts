@@ -216,7 +216,6 @@ export const wideMap: WorldMap = {
 		// ---- Ogling cliff headland
 		{ id: "book", sprite: "book", x: 1555, y: 368, landmark: "ogling" },
 		{ id: "bush_og", sprite: "bush", x: 1665, y: 376 },
-		{ id: "sea_og", sprite: "sea_rock_b", x: 1710, y: 428 },
 
 		// ---- Left Automated & Bloxed tech island
 		{ id: "cap_1", sprite: "cap", x: 204, y: 390, landmark: "left" },
