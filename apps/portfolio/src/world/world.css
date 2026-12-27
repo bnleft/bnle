@@ -8,15 +8,15 @@
 
 /* The sky's colour around the picture. Safari takes the strip behind the clock from the body. */
 :is(html, body):has(.world) {
-	background: #53a5df;
+	background: #3892e0;
 }
 html[data-light="sunset"]:has(.world),
 html[data-light="sunset"] body:has(.world) {
-	background: #424b8c;
+	background: #343880;
 }
 html[data-light="night"]:has(.world),
 html[data-light="night"] body:has(.world) {
-	background: #21244f;
+	background: #10163a;
 }
 
 /* Without this the page would fetch the theme's text font and never show it. */
@@ -97,7 +97,28 @@ body:has(.world) {
 	opacity: 0.2;
 }
 .world .orb-disc {
-	fill: #fada5e;
+	fill: url(#orb-sun-grad);
+}
+.world .orb-sun-0 {
+	stop-color: #fff8cc;
+}
+.world .orb-sun-1 {
+	stop-color: #fada5e;
+}
+.world .orb-sun-2 {
+	stop-color: #e8ae36;
+}
+.world .orb-sun-3 {
+	stop-color: #d48c28;
+}
+.world .orb-moon-0 {
+	stop-color: #f8faff;
+}
+.world .orb-moon-1 {
+	stop-color: #e4e8f7;
+}
+.world .orb-moon-2 {
+	stop-color: #aeb9dc;
 }
 .world .orb-crater,
 .world .orb-shadow {
@@ -128,7 +149,7 @@ html[data-orb="moon"] .world .orb-glow {
 	fill: #aab6ff;
 }
 html[data-orb="moon"] .world .orb-disc {
-	fill: #e9ebf6;
+	fill: url(#orb-moon-grad);
 }
 html[data-orb="moon"] .world .orb-crater {
 	display: inline;
@@ -193,8 +214,8 @@ html[data-orb="moon"] .world .orb-mouth {
 	z-index: 1;
 	width: max-content;
 	translate: -50% 0;
-	padding: 0.15em 0.55em 0.25em;
-	background: #fff;
+	padding: 0.14em 0.55em 0.22em;
+	background: #fff9ec;
 	color: var(--ink);
 	line-height: 1.2;
 	box-shadow: var(--rim);
@@ -350,17 +371,17 @@ html[data-light="night"] .world .orb {
 @media (max-aspect-ratio: 9 / 10) {
 	:is(html, body):has(.world) {
 		--bottom-edge: #569392;
-		background: #4289d5;
+		background: #3892e0;
 	}
 	html[data-light="sunset"]:has(.world),
 	html[data-light="sunset"] body:has(.world) {
 		--bottom-edge: #54726d;
-		background: #425ea0;
+		background: #343880;
 	}
 	html[data-light="night"]:has(.world),
 	html[data-light="night"] body:has(.world) {
 		--bottom-edge: #15284c;
-		background: #21234e;
+		background: #10163a;
 	}
 	html[data-edge="bottom"]:has(.world),
 	html[data-edge="bottom"] body:has(.world) {
@@ -423,7 +444,16 @@ html[data-light="night"] .world .orb {
 		font-size: max(14px, 3.2cqw);
 	}
 	.world .caption {
-		max-width: 52cqw;
+		max-width: 58cqw;
+		top: calc(100% + 0.35em);
+		bottom: auto;
+		transform: translateY(-4px);
+	}
+	.world .sign[data-sign="bruhs"] .caption {
+		top: auto;
+		bottom: calc(100% + 0.35em);
+		max-width: 72cqw;
+		transform: translateY(4px);
 	}
 	.world .sign.from-left .caption {
 		left: 0;

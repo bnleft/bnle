@@ -377,6 +377,94 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		brush.target.globalAlpha = 1;
 	}
 
+	/** Pre-rendered 32-bit Bayer-dithered pixel-art sun & moon discs so the hero orb matches our painted clouds. */
+	const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+	const bayer2 = (px: number, py: number) =>
+		BAYER[(((py >> 1) & 3) << 2) | ((px >> 1) & 3)] / 16;
+	const orbPad = 4;
+	const orbSize = (Math.ceil(radius) + orbPad) * 2;
+	const orbCenter = orbSize >> 1;
+
+	function bakeOrbDisc(isMoon: boolean) {
+		const layer = surface(orbSize, orbSize);
+		const img = layer.createImageData(orbSize, orbSize);
+		const d = img.data;
+		const craters = [
+			[-0.54, 0.4, 0.14],
+			[0.58, 0.04, 0.11],
+			[0.28, -0.6, 0.13],
+			[-0.22, -0.68, 0.08],
+			[0.48, 0.58, 0.09],
+			[-0.64, -0.2, 0.07],
+		] as const;
+		const pxStep = 2;
+		for (let py = 0; py < orbSize; py += pxStep) {
+			for (let px = 0; px < orbSize; px += pxStep) {
+				const dx = (px + 0.5 - orbCenter) / radius;
+				const dy = (py + 0.5 - orbCenter) / radius;
+				const dist = Math.hypot(dx, dy);
+				if (dist > 1.015) continue;
+				const dit = (bayer2(px, py) - 0.5) * 0.16;
+				const shade = dx * 0.42 + dy * 0.82 + dit;
+				let rgb: RGB;
+				if (!isMoon) {
+					if (dist > 0.965) {
+						rgb = shade > 0.15 ? [204, 126, 36] : [242, 196, 74];
+					} else if (shade < -0.52 && dist < 0.84) {
+						rgb = [255, 249, 206];
+					} else if (shade < -0.15) {
+						rgb = [255, 232, 124];
+					} else if (shade < 0.38) {
+						rgb = [250, 214, 86];
+					} else if (shade < 0.72) {
+						rgb = [238, 178, 52];
+					} else {
+						rgb = [218, 140, 38];
+					}
+				} else {
+					if (dist > 0.965) {
+						rgb = shade > 0.15 ? [116, 126, 172] : [206, 214, 242];
+					} else {
+						// Base multi-tone pearl moon surface
+						if (shade < -0.45 && dist < 0.85) rgb = [248, 250, 255];
+						else if (shade < 0.18) rgb = [232, 236, 248];
+						else if (shade < 0.6) rgb = [206, 212, 234];
+						else rgb = [174, 184, 214];
+						// Subtle sculpted pixel craters (shaded upper-left bowl, softly lit lower-right rim)
+						for (const [cx, cy, cr] of craters) {
+							const cdx = (dx - cx) / cr;
+							const cdy = (dy - cy) / cr;
+							const cd = Math.hypot(cdx, cdy);
+							if (cd < 1) {
+								const cShade = cdx * 0.5 + cdy * 0.7;
+								rgb =
+									cShade < -0.25
+										? [176, 184, 214]
+										: cShade > 0.48
+											? [240, 244, 255]
+											: [200, 208, 232];
+								break;
+							}
+						}
+					}
+				}
+				for (let oy = 0; oy < pxStep && py + oy < orbSize; oy++) {
+					for (let ox = 0; ox < pxStep && px + ox < orbSize; ox++) {
+						const idx = ((py + oy) * orbSize + (px + ox)) * 4;
+						d[idx] = rgb[0];
+						d[idx + 1] = rgb[1];
+						d[idx + 2] = rgb[2];
+						d[idx + 3] = 255;
+					}
+				}
+			}
+		}
+		layer.putImageData(img, 0, 0);
+		return layer.canvas;
+	}
+	const sunDisc = bakeOrbDisc(false);
+	const moonDisc = bakeOrbDisc(true);
+
 	function drawSun(seconds: number, idle: number, hurrying: boolean) {
 		const { target } = brush;
 		const { day } = scene.sky.mix;
@@ -415,42 +503,46 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			brush.ellipse(x, y, radius * size, radius * size, glow, horizon);
 		}
 		target.globalAlpha = 1;
-		brush.ellipse(x, y, radius, radius, moon ? "#e9ebf6" : "#fada5e", horizon);
-		if (moon) {
-			for (const [across, down, size] of [
-				[-0.55, 0.42, 0.13],
-				[0.6, 0.05, 0.1],
-				[0.3, -0.62, 0.12],
-				[-0.2, -0.7, 0.07],
-				[0.5, 0.6, 0.08],
-			]) {
-				brush.ellipse(
-					x + radius * across,
-					y + radius * down,
-					radius * size,
-					radius * size,
-					"#d3d7ea",
-					horizon,
-				);
-			}
-			drawMoonShadow(x, y);
+		const disc = moon ? moonDisc : sunDisc;
+		const left = Math.round(x) - orbCenter;
+		const top = Math.round(y) - orbCenter;
+		const rows = Math.min(orbSize, horizon - top);
+		if (rows > 0) {
+			target.imageSmoothingEnabled = false;
+			target.drawImage(disc, 0, 0, orbSize, rows, left, top, orbSize, rows);
 		}
+		if (moon) drawMoonShadow(x, y);
 		const eyeHeight = Math.max(0.6, radius * 0.067 * open);
-		for (const eye of [-0.34, 0.337])
+		for (const eye of [-0.34, 0.337]) {
+			const ex = x + radius * eye + lookX;
+			const ey = y - radius * 0.257 + lookY;
 			brush.ellipse(
-				x + radius * eye + lookX,
-				y - radius * 0.257 + lookY,
-				radius * 0.147,
-				eyeHeight,
-				"#0a0a0a",
+				ex,
+				ey + 1.5,
+				radius * 0.152,
+				eyeHeight + 0.8,
+				moon ? "#8d96be" : "#cf8e2c",
 				horizon,
 			);
+			brush.ellipse(ex, ey, radius * 0.147, eyeHeight, "#141218", horizon);
+		}
+		const mx = x + radius * 0.02 + lookX * 0.5;
+		const my = y + radius * 0.26 + lookY * 0.5;
+		const mh = Math.max(1.2, radius * 0.064);
 		brush.ellipse(
-			x + radius * 0.02 + lookX * 0.5,
-			y + radius * 0.26 + lookY * 0.5,
+			mx,
+			my + 1.4,
 			radius * 0.4,
-			Math.max(1, radius * 0.062),
-			moon ? "#b86a80" : "#ec6055",
+			mh,
+			moon ? "#8e506a" : "#c7443a",
+			horizon,
+		);
+		brush.ellipse(
+			mx,
+			my,
+			radius * 0.4,
+			mh * 0.82,
+			moon ? "#b86a80" : "#ee6256",
 			horizon,
 		);
 		if (asleep)

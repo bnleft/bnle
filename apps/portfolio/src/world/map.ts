@@ -132,6 +132,12 @@ export const wideMap: WorldMap = {
 			],
 			hills: [[2015, 788, 150, 50]],
 		},
+		// 4b. Tiny sheltered sandy cove landing right behind the Shapens wooden harbor pier
+		{
+			style: "beach",
+			cliff: 0,
+			blobs: [[1976, 956, 54, 22]],
+		},
 		// 5. Ogling giant-book cliff headland (far east-north)
 		{
 			style: "meadow",
@@ -201,8 +207,8 @@ export const wideMap: WorldMap = {
 		// Wooden bridge linking Southwest village and Central crossroads
 		{
 			kind: "wood",
-			from: [1022, 1078],
-			to: [1242, 1020],
+			from: [1028, 1068],
+			to: [1244, 1030],
 			deckHalf: 24,
 		},
 	],

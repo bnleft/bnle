@@ -95,7 +95,7 @@ export async function startWorld({
 	const crowd = surface(width, height);
 	const brush = createBrush(crowd);
 	await breathe();
-	const terrain = createTerrain(art, layout, depth);
+	const terrain = await createTerrain(art, layout, depth, breathe, signal);
 	await breathe();
 	signal.throwIfAborted();
 

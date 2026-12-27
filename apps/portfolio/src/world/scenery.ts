@@ -796,15 +796,27 @@ export function createScenery(
 			Math.round((layout.cursor[1] - 48 + Math.cos(time * 0.9) * 24) / 2) +
 			(click < 0.15 ? 4 : 0);
 		const length = wideScene ? 42 : 36;
+		// Soft pixel drop-shadow + shaded ivory arrow so the cursor feels grounded in the scene
+		brush.faded(0.24, () => {
+			for (let i = 0; i < length; i++) {
+				const across = Math.round(i * 0.68) + 2;
+				brush.rect(x + 2, y + i + 4, across + 3, 1, "#18203a");
+			}
+		});
 		for (let i = 0; i < length; i++) {
 			const across = Math.round(i * 0.68) + 2;
 			brush.rect(x - 2, y + i, across + 4, 1, "#1b1d33");
-			if (i > 1 && i < length - 2) brush.rect(x, y + i, across, 1, "#fff");
+			if (i > 1 && i < length - 2) {
+				brush.rect(x, y + i, across, 1, "#fffdf5");
+				if (across > 5) brush.rect(x + across - 3, y + i, 3, 1, "#d8dfee");
+			}
 		}
 		for (let i = 0; i < 12; i++) {
 			brush.rect(x + 6 + (i >> 1), y + length - 4 + i, 10, 1, "#1b1d33");
-			if (i < 10)
-				brush.rect(x + 8 + (i >> 1), y + length - 4 + i, 6, 1, "#fff");
+			if (i < 10) {
+				brush.rect(x + 8 + (i >> 1), y + length - 4 + i, 6, 1, "#fffdf5");
+				brush.rect(x + 12 + (i >> 1), y + length - 4 + i, 2, 1, "#d8dfee");
+			}
 		}
 		if (click < 0.5) {
 			const radius = 6 + click * 40;

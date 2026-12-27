@@ -183,7 +183,7 @@ const C = {
 	cliffDark: pack(52, 38, 46),
 };
 
-export type Terrain = ReturnType<typeof createTerrain>;
+export type Terrain = Awaited<ReturnType<typeof createTerrain>>;
 
 /**
  * Studio-Grade 2D Pixel-Art Game-Engine Terrain & Y-Sorted Prop Manager.
@@ -192,7 +192,13 @@ export type Terrain = ReturnType<typeof createTerrain>;
  * distant horizon islands, live shimmering sun/moon ocean reflections, and
  * full pixel-level interactive digging & Jetpack Drone repair.
  */
-export function createTerrain(art: Art, layout: Layout, depth: Depth) {
+export async function createTerrain(
+	art: Art,
+	layout: Layout,
+	depth: Depth,
+	breathe: () => Promise<void> = () => Promise.resolve(),
+	signal?: AbortSignal,
+) {
 	const map = worldMaps[layout.kind];
 	const width = layout.width / 2;
 	const height = layout.height / 2;
@@ -266,6 +272,9 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	}[] = [];
 
 	// Paint each island's coastal lagoon, cliff backing, and hand-painted grass/sand top
+	// Yield between islands so startup never freezes low-power mobile browsers!
+	await breathe();
+	signal?.throwIfAborted();
 	for (const { island, minX, maxX, minY, maxY } of islandBounds) {
 		const { cliff, style, hills = [] } = island;
 		const bw = maxX - minX + 1;
@@ -387,10 +396,21 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					(lx >= 2 && sdfGrid[ly * bw + lx - 2] > 0) ||
 					(lx + 2 < bw && sdfGrid[ly * bw + lx + 2] > 0);
 				if (nearNorthCoast && y < rim - 2) {
-					groundBase[i] = C.grassEdge;
+					// Soft rocky-pebble & mossy coastal bank rim instead of a harsh dark outline
+					const pebble = noise2(x * 0.14, y * 0.14);
+					groundBase[i] =
+						pebble > 0.6
+							? pack(132, 126, 102)
+							: pebble > 0.32
+								? pack(86, 114, 72)
+								: pack(52, 84, 54);
 					material[i] = SOLID;
 					continue;
 				}
+				const nearCoastSoft =
+					(ly >= 5 && sdfGrid[(ly - 5) * bw + lx] > 0) ||
+					(lx >= 5 && sdfGrid[ly * bw + lx - 5] > 0) ||
+					(lx + 5 < bw && sdfGrid[ly * bw + lx + 5] > 0);
 				// Blend hand-painted sunlit meadow grass & rich shaded highland grass organically
 				let hillWeight = 0;
 				for (const hill of hills) {
@@ -410,15 +430,18 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					Math.min(1, (1 - hillWeight) * 0.55 * (1 - dapple * 0.65)),
 				);
 				let col = lerpPack(gLit, gDeep, shadeMix);
-				// Subtle sunlit rim boost on elevated hilltops & gentle shading near southern cliff edge
+				// Subtle sunlit rim boost on elevated hilltops & gentle shading near shoreline edges
 				if (hillWeight > 0.35)
 					col = shadePack(col, 1 + (hillWeight - 0.35) * 0.12, 0.25);
+				if (nearCoastSoft && y < rim - 2) col = shadePack(col, 0.86);
 				const nearSouth = Math.max(0, 1 - Math.max(0, rim - y) / 10);
 				if (nearSouth > 0) col = shadePack(col, 1 - nearSouth * 0.12);
 				groundBase[i] = col;
 				material[i] = GRASS;
 			}
 		}
+		await breathe();
+		signal?.throwIfAborted();
 	}
 
 	// ---- 2. Paint worn cobblestone & dirt country roads strictly onto walkable grass
@@ -504,17 +527,29 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		while (endX >= minX && topRim[endX - minX] < 0) endX--;
 		if (endX <= startX + 20) continue;
 
-		// Walk along the southern cliff rim stamping left corner, varied center bluffs, and right corner
+		// Walk along the southern cliff rim with a smoothed contour and generous overlap so curved cliffs stay seamless
 		const targetRockH = island.cliff;
-		// Each cliff chunk has ~30% grassy overhang crown + ~70% sculpted rock body
 		const targetH = Math.round(targetRockH / 0.68);
 		const span = endX - startX;
-		const step = Math.max(76, Math.min(118, Math.round(targetH * 0.72)));
+		const step = Math.max(58, Math.min(92, Math.round(targetH * 0.56)));
 		const count = Math.max(2, Math.ceil(span / step));
+		const smoothRimAt = (cx: number) => {
+			let sum = 0;
+			let n = 0;
+			for (let dx = -12; dx <= 12; dx += 3) {
+				const idx = Math.max(0, Math.min(maxX - minX, cx + dx - minX));
+				const r = topRim[idx];
+				if (r >= 0) {
+					sum += r;
+					n++;
+				}
+			}
+			return n ? Math.round(sum / n) : -1;
+		};
 		for (let k = 0; k <= count; k++) {
 			const frac = k / count;
-			const cx = Math.round(startX + 22 + frac * Math.max(1, span - 44));
-			const rim = topRim[Math.max(0, Math.min(maxX - minX, cx - minX))];
+			const cx = Math.round(startX + 20 + frac * Math.max(1, span - 40));
+			const rim = smoothRimAt(cx);
 			if (rim < 0) continue;
 			const sprite: SpriteName =
 				k === 0
@@ -528,7 +563,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			const scale = targetH / sh;
 			const dw = Math.round(sw * scale);
 			const dh = Math.round(sh * scale);
-			const dy = Math.round(rim - dh * 0.26);
+			const dy = Math.round(rim - dh * 0.27);
 			drawAtlas(
 				groundSurface,
 				sprite,
@@ -540,6 +575,8 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			);
 		}
 	}
+	await breathe();
+	signal?.throwIfAborted();
 
 	// ---- 5. Hand-painted shaded Bridges (baked back-rail+deck + Y-sorted front handrail Thing!)
 
@@ -598,6 +635,23 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		const splitSrcY = Math.round(sh * splitRatio);
 		const splitDstY = Math.round(dh * splitRatio);
 
+		// Soft rocky/timber bridge abutment pads on both banks so the bridge blends into the road
+		for (const [ex, ey] of [bridge.from, bridge.to] as const) {
+			groundSurface.save();
+			groundSurface.fillStyle = "rgba(116, 86, 56, 0.55)";
+			groundSurface.beginPath();
+			groundSurface.ellipse(
+				ex,
+				ey + 2,
+				22,
+				bridge.deckHalf * 0.9,
+				0,
+				0,
+				Math.PI * 2,
+			);
+			groundSurface.fill();
+			groundSurface.restore();
+		}
 		// Cast soft water shadow under bridge + draw back handrail & plank deck onto groundSurface
 		groundSurface.save();
 		groundSurface.translate(midX, midY);

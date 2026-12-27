@@ -117,6 +117,19 @@ const openOnName = `(()=>{const v=document.querySelector(".world .view");if(v)($
 				<div class="still"></div>
 				<div class="sky-clip" aria-hidden="true">
 					<svg class="orb" viewBox="-150 -150 300 300" aria-hidden="true">
+						<defs>
+							<radialGradient id="orb-sun-grad" cx="34%" cy="30%" r="72%">
+								<stop offset="0%" class="orb-sun-0" />
+								<stop offset="48%" class="orb-sun-1" />
+								<stop offset="86%" class="orb-sun-2" />
+								<stop offset="100%" class="orb-sun-3" />
+							</radialGradient>
+							<radialGradient id="orb-moon-grad" cx="34%" cy="30%" r="72%">
+								<stop offset="0%" class="orb-moon-0" />
+								<stop offset="55%" class="orb-moon-1" />
+								<stop offset="100%" class="orb-moon-2" />
+							</radialGradient>
+						</defs>
 						<circle class="orb-glow orb-glow-outer" cx="0" cy="0" r="142" />
 						<circle class="orb-glow orb-glow-mid" cx="0" cy="0" r="124" />
 						<circle class="orb-glow orb-glow-inner" cx="0" cy="0" r="110" />
