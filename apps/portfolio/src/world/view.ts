@@ -110,10 +110,11 @@ export function startView(root: HTMLElement) {
 
 	// ---- waking the world up
 
-	const room = () => view.scrollWidth - view.clientWidth;
+	const room = () => Math.max(0, view.scrollWidth - view.clientWidth);
+	const clampedLeft = () => Math.max(0, Math.min(room(), view.scrollLeft));
 	const panOffset = () =>
 		view.scrollWidth > 0
-			? ((view.scrollLeft - room() / 2) / view.scrollWidth) *
+			? ((clampedLeft() - room() / 2) / view.scrollWidth) *
 				(layouts.wide.width / 2)
 			: 0;
 
@@ -207,15 +208,14 @@ export function startView(root: HTMLElement) {
 	}
 
 	function look() {
-		const left = view.scrollLeft;
-		if (room() > 0) middle = left / room();
+		const max = room();
+		const left = clampedLeft();
+		if (max > 0) middle = left / max;
 		document.documentElement.dataset["edge"] =
 			tall.matches && window.scrollY > 160 ? "bottom" : "";
 		if (!tall.matches && view.scrollWidth > 0) {
 			const orbShift =
-				((left - room() / 2) / view.scrollWidth) *
-				layouts.wide.depth.slide *
-				170;
+				((left - max / 2) / view.scrollWidth) * layouts.wide.depth.slide * 170;
 			document.documentElement.style.setProperty(
 				"--orb-x",
 				`${orbShift.toFixed(3)}cqw`,
@@ -226,11 +226,11 @@ export function startView(root: HTMLElement) {
 		world?.pan(panOffset());
 		for (const arrow of arrows) {
 			const leftward = arrow.dataset["look"] === "-1";
-			arrow.hidden = room() <= 4;
+			arrow.hidden = max <= 4;
 			// Not `disabled`, which would take the keyboard's focus away.
 			arrow.setAttribute(
 				"aria-disabled",
-				String(leftward ? left < 4 : left > room() - 4),
+				String(leftward ? left < 4 : left > max - 4),
 			);
 		}
 		if (!touch.matches) return;
@@ -280,13 +280,16 @@ export function startView(root: HTMLElement) {
 	view.addEventListener(
 		"wheel",
 		(event) => {
+			const max = room();
+			if (tall.matches || event.ctrlKey || max <= 0) return;
 			const page = document.documentElement;
-			// On portrait phone or sideways phone with large vertical scroll, leave vertical wheel alone.
-			const scrolls =
-				tall.matches || page.scrollHeight > window.innerHeight + 60;
-			if (scrolls || event.ctrlKey || room() <= 0) return;
-			if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-			view.scrollLeft += event.deltaY;
+			// On sideways phone with large vertical scroll, leave vertical wheel alone.
+			const scrolls = page.scrollHeight > window.innerHeight + 60;
+			const vertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+			if (vertical && scrolls) return;
+			// Clamp horizontal panning strictly within [0, max] so macOS trackpads never rubber-band past the edges.
+			const delta = vertical ? event.deltaY : event.deltaX;
+			view.scrollLeft = Math.max(0, Math.min(max, view.scrollLeft + delta));
 			event.preventDefault();
 		},
 		{ passive: false },

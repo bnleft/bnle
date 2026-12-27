@@ -17,6 +17,7 @@
 /* The sky's colour around the picture. Safari takes the strip behind the clock from the body. */
 :is(html, body):has(.world) {
 	background: #3892e0;
+	overscroll-behavior-x: none;
 }
 html[data-light="sunset"]:has(.world),
 html[data-light="sunset"] body:has(.world) {
@@ -50,7 +51,7 @@ body:has(.world) {
 
 .world .view {
 	overflow: auto hidden;
-	overscroll-behavior-x: contain;
+	overscroll-behavior-x: none;
 	scrollbar-width: none;
 }
 .world .view::-webkit-scrollbar {
