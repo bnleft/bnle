@@ -145,7 +145,7 @@ export const wide: Layout = {
 			[5810, 1950],
 		],
 	],
-	arch: { x: 1824, y: 1884, width: 220, height: 256, foot: 1952 },
+	arch: { x: 1848, y: 1938, width: 248, height: 266, foot: 1968 },
 	letterTops: {
 		points: [
 			[2424, 1174],
@@ -218,7 +218,7 @@ export const wide: Layout = {
 	],
 	bookPages: [4610, 1020],
 	dish: [4226, 1120],
-	cursor: [1824, 1740],
+	cursor: [1888, 1742],
 	chimneys: [
 		[1650, 772],
 		[990, 1808],
@@ -300,7 +300,7 @@ export const tall: Layout = {
 			[360, 4320],
 		],
 	],
-	arch: { x: 692, y: 2722, width: 186, height: 218, foot: 2776 },
+	arch: { x: 696, y: 2758, width: 236, height: 254, foot: 2788 },
 	letterTops: {
 		points: [
 			[350, 1266],
@@ -365,7 +365,7 @@ export const tall: Layout = {
 	],
 	bookPages: [364, 1910],
 	dish: [1316, 3588],
-	cursor: [692, 2460],
+	cursor: [720, 2580],
 	chimneys: [[478, 2840]],
 	windows: [
 		[388, 3292],
