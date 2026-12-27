@@ -3,16 +3,16 @@ import { type Surface, createBrush, surface } from "./brush";
 import { drawBruh } from "./residents";
 import { type Scene, pick, random } from "./scene";
 
-/** Rows at the bottom of the picture that the close-up plants reach. */
-const ROWS = 120;
 const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
-const FRAME_SLIDE = 6;
+const FRAME_SLIDE = 9;
 
 /** What is right in front of us: plants that slide past faster than the world, and now and then a face. */
 export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
+	/** Rows at the bottom of the picture that the close-up plants reach. */
+	const ROWS = wideScene ? 180 : 120;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
 	const plants = layout.plants.map(([plant, x, sink]) => {
@@ -55,7 +55,7 @@ export function createForeground(scene: Scene, art: Art) {
 					-untilPeek * 1.6,
 					(PEEK_SECONDS + untilPeek) * 1.6,
 				);
-				const radius = wideScene ? 34 : 30;
+				const radius = wideScene ? 46 : 30;
 				brush.offset = slide;
 				drawBruh(
 					brush,
@@ -105,8 +105,8 @@ export function createForeground(scene: Scene, art: Art) {
 			layer.globalCompositeOperation = "source-atop";
 			const { night, sunset } = scene.sky.mix;
 			for (const [color, strength] of [
-				["#141c4a", night * 0.5],
-				["#7a2f5a", sunset * 0.22],
+				["#141c4a", night * 0.62],
+				["#7a2f5a", sunset * 0.3],
 			] as const) {
 				if (strength <= 0.01) continue;
 				layer.globalAlpha = strength;

@@ -12,7 +12,7 @@ python3 layers.py tall & tall=$!
 wait $wide; wait $tall
 limit=700000
 for world in wide tall; do
-	size=$(cat ../src/assets/world/$world/[!s]*.webp ../src/assets/world/$world/sky-*.webp ../src/assets/world/$world/*.png ../src/assets/world/plants.webp | wc -c)
+	size=$(cat ../src/assets/world/$world/[!s]*.webp ../src/assets/world/$world/sky-*.webp ../src/assets/world/$world/*.png | wc -c)
 	echo "$world: $size bytes of $limit"
 	[ "$size" -le $limit ] || { echo "$world is over the limit"; exit 1; }
 done

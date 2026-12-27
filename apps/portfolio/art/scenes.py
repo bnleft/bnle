@@ -6,6 +6,8 @@ import sys,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 SRC='source';OUT='.build';WHICH=sys.argv[1]
+# picture pixels for each painted pixel: the wide world is shown bigger, so it gets more of them
+SCALE={'d':.75,'p':.5}
 load=lambda p:np.asarray(Image.open(p).convert('RGB')).astype(float)
 def phone(A='plate-p',B='v3-p'):
     a=load(f'{SRC}/{A}.jpg');b=load(f'{SRC}/{B}.jpg');o=np.zeros((2388,756,3));o[:1344]=a
@@ -24,16 +26,16 @@ def desk(c,l,rr):
     side=np.where((x<992)[None,:,None],o,R);return side*(1-w[None,:,None])+C*w[None,:,None]
 def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
     im=ims['s']
-    H,W=im.shape[0]//2,im.shape[1]//2
+    F=SCALE[k];big=(F/.5)**2;z=lambda v:int(round(v*F));H,W=z(im.shape[0]),z(im.shape[1])
     lo=Image.fromarray(im.astype('uint8')).resize((W,H),Image.BOX)
     c=np.asarray(lo).astype(float)
     hsv=np.asarray(lo.convert('HSV')).astype(float);h=hsv[...,0]*360/255;s=hsv[...,1]/255;v=hsv[...,2]/255
-    Y,X=np.mgrid[0:H,0:W];hz=hor//2;R=lambda r:(X>=r[0]/2)&(X<r[2]/2)&(Y>=r[1]/2)&(Y<r[3]/2)
+    Y,X=np.mgrid[0:H,0:W];hz=int(np.ceil(hor*F));R=lambda r:(X>=r[0]*F)&(X<r[2]*F)&(Y>=r[1]*F)&(Y<r[3]*F)
     m=np.full((H,W),4)
     below=Y>=hz
     w=below&(h>172)&(h<246)&(s>.27)
     for r in nowater:w&=~R(r)
-    lab,n=nd.label(w);sz=nd.sum(w,lab,range(n+1));w=sz[lab]>140
+    lab,n=nd.label(w);sz=nd.sum(w,lab,range(n+1));w=sz[lab]>140*big
     w=nd.binary_closing(w,iterations=3)&below&~((h>62)&(h<160)&(s>.25))
     for r in nowater:w&=~R(r)
     L=np.zeros_like(w)
@@ -52,19 +54,19 @@ def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
         sub=R(r)&~below
         dark=(lum<78)|((s<.32)&(v>.5))|((h>20)&(h<200)&(s>.2)&(v<.93)&~((h<36)&(v>.75)))
         blob=nd.binary_closing(sub&dark,iterations=2);blob=nd.binary_fill_holes(blob)
-        lab,n=nd.label(blob);sz=nd.sum(blob,lab,range(n+1));blob=sz[lab]>25;sky&=~blob
+        lab,n=nd.label(blob);sz=nd.sum(blob,lab,range(n+1));blob=sz[lab]>25*big;sky&=~blob
     cloud=np.zeros((H,W),bool)
     for y in range(hz):
         row=lum[y];ok=sky[y];ref=np.percentile(row[ok],22) if ok.any() else 0
-        cloud[y]=ok&(row>ref+7)&((X[y]<glow[0]/2)|(X[y]>glow[1]/2)|(y<hz*.72))
+        cloud[y]=ok&(row>ref+7)&((X[y]<glow[0]*F)|(X[y]>glow[1]*F)|(y<hz*.72))
     K=np.zeros((H,W),bool)
     for q in kill:K|=nd.binary_dilation(R(q)&(s<.33),iterations=2)&sky
     cloud=nd.binary_opening(cloud,iterations=1);cloud=nd.binary_closing(cloud,iterations=3)&~below&~K
-    cloud=nd.binary_fill_holes(cloud);lab,n=nd.label(cloud);sz=nd.sum(cloud,lab,range(n+1));cloud=sz[lab]>60
+    cloud=nd.binary_fill_holes(cloud);lab,n=nd.label(cloud);sz=nd.sum(cloud,lab,range(n+1));cloud=sz[lab]>60*big
     lab,n=nd.label(cloud);bank=np.zeros_like(cloud)
     for i in range(1,n+1):
         q=lab==i;bot=np.where(q)[0].max()
-        if bot>=hz-26 or q[:,:16].any() or q[:,-16:].any() or (bot>hz*.7 and any(q[:,int(e/2)-3:int(e/2)+3].any() for e in glow)):bank|=q
+        if bot>=hz-52*F or q[:,:16].any() or q[:,-16:].any() or (bot>hz*.7 and any(q[:,z(e)-3:z(e)+3].any() for e in glow)):bank|=q
     cloud&=~bank
     hole=~sky&~below;idx=nd.distance_transform_edt(hole,return_distances=False,return_indices=True)
     fill=cloud[idx[0],idx[1]]&hole;m[sky]=0
@@ -78,12 +80,12 @@ def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
             if good.sum()<4:good=~cloud[y]
             xs=np.where(good)[0]
             for q in range(3):base[y,:,q]=np.interp(np.arange(W),xs,cv[y][xs][:,q])
-        base[:hz]=nd.gaussian_filter(base[:hz],sigma=(5,10,0),mode='nearest')
+        base[:hz]=nd.gaussian_filter(base[:hz],sigma=(10*F,20*F,0),mode='nearest')
         star=(lv-nd.median_filter(lv,size=7)>9)[:hz];star=nd.binary_dilation(star)&(Y[:hz]<hz*.75)
         keep=sky[:hz]&~near&~star;base[:hz][keep]=cv[:hz][keep]
         for q in kill:
-            x1=q[2]//2
-            for y in range(q[1]//2-2,q[3]//2+2):base[y][K[y]]=np.median(cv[y][x1+3:x1+14],axis=0)
+            x1=z(q[2])
+            for y in range(z(q[1])-2,z(q[3])+2):base[y][K[y]]=np.median(cv[y][x1+3:x1+14],axis=0)
         cc=np.where((sky&cloud)[...,None],cv,0);cc[fill]=cv[idx[0],idx[1]][fill];ca=(sky&cloud)|fill
         Image.fromarray(np.dstack([cc,ca*255]).astype('uint8')[:hz],'RGBA').save(f'{OUT}/{k}-cloud-{t}.webp',lossless=True)
         Image.fromarray(base[:hz].astype('uint8')).save(f'{OUT}/{k}-sky-{t}.webp',quality=94)

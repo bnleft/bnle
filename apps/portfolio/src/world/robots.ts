@@ -140,6 +140,8 @@ export function createRobots(scene: Scene) {
 					color,
 				);
 			}
+			brush.rect(middle - 7, body - 30.5, 14, 0.8, brush.rim);
+			brush.rect(middle + 7.4, body - 27, 1.2, 11, "#1c1e29");
 			if (pose.carrying) cube(middle, body - 37, 6);
 			if (pose.fromBehind) {
 				for (let vent = 0; vent < 3; vent++)
@@ -247,7 +249,9 @@ export function createRobots(scene: Scene) {
 					pose.blink ? 1 : 3,
 					CYAN,
 				);
-			brush.rect(middle + 3, body - 26, 3, 1, "#fff");
+			brush.rect(middle + 7, body - 24, 1.6, 5.5, "#d8d1c2");
+			brush.rect(middle - 7.4, body - 16, 13, 0.8, "#d8d1c2");
+			brush.rect(middle - 2, body - 27, 7, 0.8, brush.rim);
 		});
 	}
 
@@ -275,6 +279,7 @@ export function createRobots(scene: Scene) {
 			}
 			brush.outlined(middle - 8, ground - 11, 16, 6, SHELL);
 			brush.rect(middle - 8, ground - 6, 16, 1, "#cfc9bd");
+			brush.rect(middle - 8, ground - 11, 16, 0.8, brush.rim);
 			brush.rect(middle - 1, ground - 9, 2, 2, CYAN);
 			const head = right ? middle + 7 : middle - 14;
 			brush.outlined(head, ground - 17, 7, 7, SHELL);

@@ -49,6 +49,7 @@ export function drawBruh(
 	const reachX = Math.ceil(radius * stretchX) + 1;
 	const reachY = Math.ceil(radius * stretchY) + 1;
 	const outline = 1 - 0.8 / radius;
+	const edge = outline - 1.1 / radius;
 	const eyeHeight = asleep ? 0.06 : 0.115;
 
 	const colorAt = (column: number, row: number) => {
@@ -56,7 +57,7 @@ export function drawBruh(
 		const down = row / (radius * stretchY);
 		const distance = Math.hypot(across, down);
 		if (distance > 1.07) return "";
-		if (distance > outline) return "#33291f";
+		if (distance > outline) return down < 0.2 ? "#8a5a22" : "#5f3a1c";
 		if (distance < 0.93) {
 			const faceX = across * cos + down * sin;
 			const faceY = down * cos - across * sin;
@@ -64,7 +65,11 @@ export function drawBruh(
 				return "#141210";
 			if (inEllipse(faceX, faceY - 0.3, 0.42, 0.09)) return "#ec5a4e";
 		}
-		return across * 0.5 + down > 0.62 ? "#e0b440" : "#fada5e";
+		if (distance > edge && down < -0.3) return brush.rim;
+		const shade = across * 0.45 + down;
+		if (shade > 0.86) return "#c98a30";
+		if (shade > 0.55) return "#e5b341";
+		return "#fada5e";
 	};
 
 	for (let row = -reachY; row <= reachY; row++) {
@@ -177,9 +182,9 @@ export function createResidents(scene: Scene) {
 		});
 
 	layout.walks.forEach((path, i) => {
-		const crowded = layout.kind === "wide" && i === 3;
-		for (const second of crowded ? [0] : [0, 1]) {
-			const progress = Math.random();
+		const room = along(path, 0).length > depth.radius(path[0][1]) * 16;
+		for (const second of room ? [0, 1] : [0]) {
+			const progress = second ? random(0.65, 1) : random(0, 0.35);
 			const { x, y } = along(path, progress);
 			add("walker", [x, y], {
 				path,
@@ -202,6 +207,15 @@ export function createResidents(scene: Scene) {
 		bruh.stretchX = 1 - swell;
 	};
 
+	/** Whether taking a step to `x`, `y` would bump into someone else who is out walking. */
+	const bumps = (bruh: Bruh, x: number, y: number) =>
+		bruhs.some((other) => {
+			if (other === bruh || other.role !== "walker") return false;
+			const apart = Math.hypot(other.x - x, (other.y - y) * 2);
+			const before = Math.hypot(other.x - bruh.x, (other.y - bruh.y) * 2);
+			return apart < before && apart < depth.radius(y) * 5.5;
+		});
+
 	function walk(bruh: Bruh, seconds: number) {
 		bruh.asleep = false;
 		if (scene.sky.mix.night > 0.6 && bruh.nature > 0.68) {
@@ -219,10 +233,20 @@ export function createResidents(scene: Scene) {
 			breathe(bruh, -Math.sin(scene.time * 3 + bruh.nature * 9) * 0.04);
 			return;
 		}
-		const speed = bruh.hops ? 26 : 34;
-		bruh.progress +=
+		const speed = bruh.hops ? 30 : 38;
+		const step =
 			(bruh.direction * speed * seconds) /
 			along(bruh.path, bruh.progress).length;
+		const ahead = along(
+			bruh.path,
+			Math.min(1, Math.max(0, bruh.progress + step)),
+		);
+		if (bumps(bruh, ahead.x, ahead.y)) {
+			bruh.direction = bruh.direction === 1 ? -1 : 1;
+			bruh.wait = random(0.6, 1.6);
+			return;
+		}
+		bruh.progress += step;
 		if (bruh.progress > 1 || bruh.progress < 0) {
 			bruh.progress = Math.min(1, Math.max(0, bruh.progress));
 			bruh.direction = bruh.direction === 1 ? -1 : 1;
@@ -382,8 +406,8 @@ export function createResidents(scene: Scene) {
 			return;
 		}
 
-		if (bruh.role !== "letterHopper" && bruh.role !== "archRoller")
-			drawShadow(scene, x, bruh.y, radius * (1 - bruh.hop / 60));
+		if (bruh.role !== "archRoller")
+			drawShadow(scene, x, bruh.y, radius * Math.max(0.3, 1 - bruh.hop / 60));
 		drawBruh(
 			brush,
 			x,
@@ -514,7 +538,14 @@ export function drawShadow(
 	y: number,
 	width = scene.depth.radius(y),
 ) {
-	scene.brush.faded(0.28, () =>
-		scene.brush.ellipse(x / 2, y / 2, width * 0.95, 2, "#10203a"),
+	const { brush } = scene;
+	const [middle, ground] = [x / 2, y / 2];
+	const tall = Math.max(2, width * 0.3);
+	// The sun and moon stand behind everybody, so shadows fall toward us.
+	brush.faded(0.2, () =>
+		brush.ellipse(middle, ground + tall * 0.5, width * 1.12, tall, "#141a3c"),
+	);
+	brush.faded(0.34, () =>
+		brush.ellipse(middle, ground, width * 0.72, tall * 0.55, "#141a3c"),
 	);
 }

@@ -22,19 +22,25 @@ export function createBrush(first: Surface) {
 	const brush = {
 		target: first,
 		offset: 0,
+		/** The colour of the light that catches the top edge of people. */
+		rim: "#fff6c4",
 
 		rect(x: number, y: number, width: number, height: number, color: string) {
 			const { target, offset } = brush;
 			target.fillStyle = color;
-			const [left, top] = [Math.round(x), Math.round(y)];
 			if (scale === 1) {
-				target.fillRect(left + offset, top, width, height);
+				target.fillRect(
+					Math.round(x) + offset,
+					Math.round(y),
+					Math.max(1, Math.round(width)),
+					Math.max(1, Math.round(height)),
+				);
 				return;
 			}
-			const x1 = anchorX + Math.round((left - anchorX) * scale);
-			const y1 = anchorY + Math.round((top - anchorY) * scale);
-			const x2 = anchorX + Math.round((left + width - anchorX) * scale);
-			const y2 = anchorY + Math.round((top + height - anchorY) * scale);
+			const x1 = anchorX + Math.round((x - anchorX) * scale);
+			const y1 = anchorY + Math.round((y - anchorY) * scale);
+			const x2 = anchorX + Math.round((x + width - anchorX) * scale);
+			const y2 = anchorY + Math.round((y + height - anchorY) * scale);
 			target.fillRect(
 				x1 + offset,
 				y1,

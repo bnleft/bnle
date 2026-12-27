@@ -221,3 +221,13 @@ It goes live only after Bryant has seen the preview on his own phone. Work happe
 6. The signpost gets bigger, most of all on phones, and the ground around it is repainted to fit.
 7. The phone world keeps its simpler painting, without the arcade, docks and beach hut.
 8. A phone held sideways gets the wide world at a readable size, scrolling both ways.
+
+## Changes after the first build (2026-12-26)
+
+Bryant asked for a check with Gemini and Nano Banana 3, approved four changes, and asked for buildings to be bigger next to the characters.
+
+1. **Scale:** the wide world has 1.5 times as many pixels each way (1488 by 567). Characters keep their detail and are about a third smaller next to buildings. The tall world keeps its size, which was already right.
+2. **The name:** bigger, brighter stone letters in the wide world, with nothing in front of them. The windmill moved down the hill, and the polishing robot stands behind the letters.
+3. **The opening view:** on a 16:10 laptop every sign except bruhs.dev is whole, and so are the studio, cubes, arch, dome and book. This replaces point 5 above; only the beach needs a pan.
+4. **Characters:** softer outlines, more shading and shadows on the ground. Bruhs turn around instead of piling up.
+5. **Light:** land, buildings and characters change with the hour, not only the sky. The sun and moon have beams.

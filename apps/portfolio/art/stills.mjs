@@ -39,7 +39,11 @@ async function draw(kind, light) {
 		)?.[1];
 		if (!picture) throw new Error(`No picture of the ${kind} ${light}`);
 		const image = await sharp(Buffer.from(picture, "base64"))
-			.webp({ quality: 82, effort: 6, smartSubsample: true })
+			.webp({
+				quality: kind === "wide" ? 74 : 82,
+				effort: 6,
+				smartSubsample: true,
+			})
 			.toBuffer();
 		if (image.length > limit)
 			throw new Error(`${kind} ${light} is ${image.length} bytes, too big`);

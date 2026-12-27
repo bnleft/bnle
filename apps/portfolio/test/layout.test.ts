@@ -37,7 +37,7 @@ function signs(kind: Kind, camera = 0): Box[] {
 	});
 }
 
-function signpost(kind: Kind, camera = 0): Box {
+function object(kind: Kind, wanted: string, camera = 0): Box {
 	const objects = JSON.parse(
 		readFileSync(
 			new URL(`../src/assets/world/${kind}/objects.json`, import.meta.url),
@@ -45,18 +45,19 @@ function signpost(kind: Kind, camera = 0): Box {
 		),
 	);
 	const [name, foot, x, y, width, height] = objects.find(
-		([object]: [string]) => object === "post",
+		([name]: [string]) => name === wanted,
 	);
 	const left = x + depthOf(layouts[kind]).shift(foot, camera);
 	return { name, left, right: left + width, top: y, bottom: y + height };
 }
+const signpost = (kind: Kind, camera = 0) => object(kind, "post", camera);
 
 for (const kind of kinds) {
 	const layout = layouts[kind];
 	const [width, height] = [layout.width / 2, layout.height / 2];
 
 	test(`${kind}: signs keep clear of each other and of the signpost, wherever the view is`, () => {
-		for (const camera of kind === "wide" ? [-212, 0, 212] : [-12, 0, 12]) {
+		for (const camera of kind === "wide" ? [-318, 0, 318] : [-12, 0, 12]) {
 			const boxes = [...signs(kind, camera), signpost(kind, camera)];
 			boxes.forEach((a, i) => {
 				for (const b of boxes.slice(i + 1))
@@ -122,4 +123,57 @@ test("the still pictures show the names, logos and places of today", () => {
 		fingerprint(),
 		"With `pnpm dev` running, run: node art/stills.mjs",
 	);
+});
+
+test("wide: nothing stands in front of the name", () => {
+	const { windmill, ladder, letterTops } = layouts.wide;
+	const name = object("wide", "letters");
+	const wheel = {
+		name: "windmill",
+		left: (windmill.at[0] - windmill.radius * 2) / 2,
+		right: (windmill.at[0] + windmill.radius * 2) / 2,
+		top: windmill.at[1] / 2 - windmill.radius,
+		bottom: windmill.at[1] / 2 + windmill.radius,
+	};
+	for (const box of [
+		wheel,
+		object("wide", "mill"),
+		object("wide", "post"),
+		...signs("wide"),
+	])
+		assert.ok(apart(name, box), `${box.name} covers the name`);
+	assert.ok(ladder.foot < letterTops.foot, "the polishing robot is behind it");
+});
+
+test("wide: a laptop opens on whole signs and landmarks", () => {
+	const { width, height } = layouts.wide;
+	// A 16:10 laptop with the browser's own bars at the top shows about this much.
+	const half = ((height / 2) * 1.7) / 2;
+	const [from, to] = [width / 4 - half, width / 4 + half];
+	const boxes = [
+		...signs("wide").filter(({ name }) => name !== "bruhs.dev"),
+		...["shop", "book", "dome", "arch", "cubes"].map((name) =>
+			object("wide", name),
+		),
+	];
+	for (const { name, left, right } of boxes)
+		assert.ok(left >= from + 2 && right <= to - 2, `${name} is cut off`);
+});
+
+test("people are small next to buildings", () => {
+	for (const [kind, building] of [
+		["wide", "house"],
+		["tall", "mill"],
+	] as const) {
+		const { bottom, top } = object(kind, building);
+		const { radius } = depthOf(layouts[kind]);
+		assert.ok(radius(bottom * 2) * 2 < (bottom - top) * 0.72, kind);
+	}
+});
+
+test("wide: the bruh on the arch rolls past the macroni sign, not over it", () => {
+	const { arch } = layouts.wide;
+	const sign = signs("wide").find(({ name }) => name === "macroni.app");
+	const reach = depthOf(layouts.wide).radius(arch.foot);
+	assert.ok(sign && sign.right <= (arch.x - arch.width) / 2 - reach);
 });

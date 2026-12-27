@@ -175,17 +175,30 @@ export async function runChecks() {
 			run(1);
 			check("then it stops", stage.style.transform === "" && scene.lean < 0.01);
 		},
-		water({ world, tap }) {
-			const [x, y] = kind === "wide" ? [1500, 640] : [60, 680];
+		water({ world, run, tap }) {
+			const [x, y] = kind === "wide" ? [2250, 960] : [60, 680];
 			// Clear everyone away from the spot first.
 			for (const one of world.inspect.residents.bruhs) one.x = -500;
 			world.inspect.robots.heads.length = 0;
 			tap(x, y);
 			const { wave } = world.inspect.terrain.count();
 			check("tapped water splashes", wave > 2, wave.toFixed(1));
+			if (kind !== "wide") return;
+			// Splash at the far right, then look where it can't be seen.
+			tap(2850, 1080);
+			run(0.1);
+			world.inspect.drawEverything(false);
+			run(4);
+			const { right } = world.inspect.scene;
+			const later = world.inspect.terrain.count().wave;
+			check(
+				"a splash out of sight doesn't grow",
+				right < 1400 && later < 8,
+				`${later.toFixed(1)}, columns up to ${right}`,
+			);
 		},
 		digging({ world, run, tap }) {
-			const [x, y] = kind === "wide" ? [1090, 470] : [560, 880];
+			const [x, y] = kind === "wide" ? [1400, 745] : [560, 880];
 			world.inspect.robots.heads.length = 0;
 			for (const one of world.inspect.residents.bruhs) {
 				one.x = -500;
@@ -324,7 +337,7 @@ export async function runChecks() {
 				? "tall"
 				: "wide";
 			if (shape !== kind) return write(`SKIP ${kind}: links need its shape`);
-			for (const offset of kind === "wide" ? [-200, 0, 200] : [0]) {
+			for (const offset of kind === "wide" ? [-300, 0, 300] : [0]) {
 				world.pan(offset);
 				run(1);
 				const box = stage.getBoundingClientRect();
@@ -373,7 +386,7 @@ export async function runChecks() {
 			if (kind !== "wide") return;
 			const context = canvas.getContext("2d");
 			if (!context) return;
-			for (const offset of [-212, 212]) {
+			for (const offset of [-318, 318]) {
 				world.pan(offset);
 				run(2);
 				// A cut shows up as a column where nearly every row jumps at once.
@@ -408,7 +421,7 @@ export async function runChecks() {
 			const context = canvas.getContext("2d");
 			if (!context) return;
 			world.inspect.residents.bruhs.length = 0;
-			for (const offset of kind === "wide" ? [-212, 212] : [0]) {
+			for (const offset of kind === "wide" ? [-318, 318] : [0]) {
 				world.pan(offset);
 				run(2);
 				const { scene, scenery } = world.inspect;

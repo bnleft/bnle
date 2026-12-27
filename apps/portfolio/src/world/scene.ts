@@ -24,6 +24,9 @@ export type Scene = {
 	/** The first and last rows on screen. Nothing outside them is worth drawing. */
 	top: number;
 	bottom: number;
+	/** The first and last columns of the ground on screen, with room for how far it slides. */
+	left: number;
+	right: number;
 	pointer: { x: number; y: number; over: boolean };
 	/** The project being pointed at, by its sign or its landmark. */
 	lit: ProjectId | null;

@@ -7,7 +7,7 @@ import { type Scene, random } from "./scene";
 
 const LIGHTS: readonly Light[] = ["sunset", "day", "night"];
 /** Extra sky past each edge of the painting, for when the view slides. */
-const MARGIN = 64;
+const MARGIN = 96;
 /** Seconds of nobody doing anything before the sun nods off. */
 const BORED = 16;
 
@@ -114,6 +114,50 @@ export function createSky(scene: Scene, art: Art) {
 		target.globalAlpha = 1;
 	}
 
+	/** Soft beams around the sun or moon: two sets that take turns, so the light seems to breathe. */
+	const reach = Math.round(radius * 3.1);
+	const beams = [0, 1].map((set) => {
+		const layer = surface(reach * 2, reach * 2);
+		const image = layer.createImageData(reach * 2, reach * 2);
+		for (let row = 0; row < reach * 2; row++) {
+			for (let column = 0; column < reach * 2; column++) {
+				const [across, down] = [column - reach, row - reach];
+				const distance = Math.hypot(across, down);
+				if (distance >= reach || distance < radius) continue;
+				const angle = Math.atan2(down, across) + set * 0.24;
+				const beam = Math.sin(angle * 13) + 0.6 * Math.sin(angle * 5 + 1);
+				if (beam < 0.55) continue;
+				const fade = 1 - (distance - radius) / (reach - radius);
+				// In steps, so the beams have edges like everything else here.
+				image.data[(row * reach * 2 + column) * 4 + 3] =
+					Math.ceil(fade * 6) * 9;
+			}
+		}
+		layer.putImageData(image, 0, 0);
+		layer.globalCompositeOperation = "source-in";
+		return layer;
+	});
+	let beamColor = "";
+	function drawBeams(x: number, y: number, color: string, strength: number) {
+		if (color !== beamColor) {
+			beamColor = color;
+			for (const layer of beams) {
+				layer.fillStyle = color;
+				layer.fillRect(0, 0, reach * 2, reach * 2);
+			}
+		}
+		const size = reach * 2;
+		const [left, top] = [Math.round(x) - reach, Math.round(y) - reach];
+		const rows = Math.min(size, horizon - top);
+		if (rows <= 0) return;
+		beams.forEach(({ canvas }, set) => {
+			const turn = 0.5 + 0.5 * Math.sin(scene.time * 0.5 + set * Math.PI);
+			brush.target.globalAlpha = strength * (0.35 + 0.65 * turn);
+			brush.target.drawImage(canvas, 0, 0, size, rows, left, top, size, rows);
+		});
+		brush.target.globalAlpha = 1;
+	}
+
 	function drawSun(seconds: number, idle: number, hurrying: boolean) {
 		const { target } = brush;
 		const { day } = scene.sky.mix;
@@ -142,6 +186,7 @@ export function createSky(scene: Scene, art: Art) {
 					: 1;
 
 		const glow = moon ? "#aab6ff" : day > 0.5 ? "#fff3b0" : "#ffbf5a";
+		drawBeams(x, y, glow, moon ? 0.45 : 1);
 		for (const [size, strength] of [
 			[1.42, 0.12],
 			[1.24, 0.18],

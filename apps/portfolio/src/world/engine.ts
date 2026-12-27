@@ -117,6 +117,8 @@ export async function startWorld({
 		sky: skyAt(now(), shift),
 		top: 0,
 		bottom: height,
+		left: 0,
+		right: width,
 		pointer: { x: -99, y: -99, over: false },
 		lit: null,
 		lean: 0,
@@ -184,7 +186,7 @@ export async function startWorld({
 	let lastCamera = Number.NaN;
 
 	function moveCamera(seconds: number) {
-		const sway = Math.sin(scene.time * 0.32) * (kind === "wide" ? 9 : 11);
+		const sway = Math.sin(scene.time * 0.32) * (kind === "wide" ? 13 : 11);
 		const lookAround =
 			kind === "wide" && scene.pointer.over
 				? (scene.pointer.x - width / 2) * 0.012
@@ -197,7 +199,7 @@ export async function startWorld({
 		moveLinks();
 	}
 
-	function findVisibleRows() {
+	function findVisible() {
 		const box = frameBox.getBoundingClientRect();
 		const scale = height / (box.height || 1);
 		scene.top = Math.max(0, Math.floor(-box.top * scale) - 6);
@@ -207,6 +209,15 @@ export async function startWorld({
 		);
 		if (everything || scene.bottom <= scene.top)
 			[scene.top, scene.bottom] = [0, height];
+		// Rows further away slide further, and past the edge they show a mirror image.
+		const spare = Math.abs(depth.shift(layout.horizon, scene.camera)) + 8;
+		scene.left = Math.max(0, Math.floor(-box.left * scale) - spare);
+		scene.right = Math.min(
+			width,
+			Math.ceil((window.innerWidth - box.left) * scale) + spare,
+		);
+		if (everything || scene.right <= scene.left)
+			[scene.left, scene.right] = [0, width];
 	}
 
 	function moveSun(seconds: number) {
@@ -223,6 +234,7 @@ export async function startWorld({
 		if (paintedMix !== `${day} ${night}`) {
 			paintedMix = `${day} ${night}`;
 			terrain.relight(scene.sky.mix);
+			brush.rim = night > 0.5 ? "#b9ccff" : day > 0.5 ? "#fff6c4" : "#ffc98a";
 		}
 		const y = sunHeight(layout, scene.sky.altitude);
 		if (sunButton) {
@@ -300,7 +312,7 @@ export async function startWorld({
 		scene.beat = Math.floor(scene.time * 6);
 		idle += seconds;
 		moveCamera(seconds);
-		findVisibleRows();
+		findVisible();
 		moveSun(seconds);
 		tilt(seconds);
 		const { top, bottom } = scene;
@@ -312,11 +324,11 @@ export async function startWorld({
 				const spot = terrain.someWater(top, bottom);
 				if (spot) terrain.ripple(spot.x, spot.y, 0.5, 1);
 			}
-			terrain.flow(scene.time, top, bottom, scene.pointer, scene.camera);
+			terrain.flow(scene.time, scene, scene.pointer, scene.camera);
 		}
 
 		crowd.clearRect(0, top, width, bottom - top);
-		terrain.refresh(top, bottom);
+		terrain.refresh(scene);
 		drawCrowd(seconds);
 		scenery.float(seconds);
 		terrain.settle(
@@ -331,7 +343,7 @@ export async function startWorld({
 		residents.fall(seconds);
 		scenery.drawCard(seconds);
 		drawSparks(seconds);
-		scenery.drawNightLights();
+		scenery.drawLight();
 		scenery.floatLetters(seconds);
 
 		screen?.clearRect(0, top, width, bottom - top);
@@ -461,7 +473,7 @@ export async function startWorld({
 			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 4);
 			return scene.sparkle(column, row, "#d8f4ec", 9);
 		}
-		terrain.dig(column, row, kind === "wide" ? 8 : 9, scene.camera);
+		terrain.dig(column, row, kind === "wide" ? 11 : 9, scene.camera);
 		scenery.digAt(x, y);
 	}
 

@@ -1,13 +1,13 @@
-import plantTable from "@/assets/world/plants.json";
-import plantsUrl from "@/assets/world/plants.webp?url";
 import tallObjects from "@/assets/world/tall/objects.json";
+import tallPlants from "@/assets/world/tall/plants.json";
 import wideObjects from "@/assets/world/wide/objects.json";
+import widePlants from "@/assets/world/wide/plants.json";
 import { type ProjectId, projects } from "@/data/links";
 import type { Light } from "./clock";
 import type { Kind } from "./layout";
 
 const pictures = import.meta.glob<string>(
-	"../assets/world/{wide,tall}/{sky,cloud,ground,objects,materials}*.{webp,png}",
+	"../assets/world/{wide,tall}/{sky,cloud,ground,objects,materials,plants}*.{webp,png}",
 	{
 		eager: true,
 		query: "?url",
@@ -102,9 +102,10 @@ export async function loadArt(kind: Kind, signal: AbortSignal): Promise<Art> {
 		lit("objects"),
 		picture("materials.png"),
 		picture("objects.png"),
-		load(plantsUrl, signal),
+		picture("plants.webp"),
 		...projects.map((project) => load(logoUrl(project.icon), signal)),
 	]);
+	const plantTable = kind === "wide" ? widePlants : tallPlants;
 	return {
 		sky,
 		cloud,

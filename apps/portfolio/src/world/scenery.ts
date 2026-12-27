@@ -28,6 +28,8 @@ export type Sign = {
 	width: number;
 	height: number;
 	board: HTMLCanvasElement;
+	/** Belongs to Left Automated, and has a black board. */
+	studio: boolean;
 };
 
 /** Paint each sign once: posts, board, icon and name. */
@@ -72,13 +74,23 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 		board.fillStyle = studio ? "#fffaea" : "#2a2440";
 		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 22, 7);
 		const [x, y] = scene.layout.signs[id];
-		return { id, x, y, width, height, board: board.canvas };
+		return {
+			id,
+			x,
+			y,
+			width,
+			height,
+			board: board.canvas,
+			studio: Boolean(studio),
+		};
 	});
 }
 
 export function createScenery(scene: Scene, art: Art, robots: Robots) {
 	const { layout, depth, terrain, brush } = scene;
 	const wideScene = layout.kind === "wide";
+	/** The wide world is painted in more pixels, so small things and glows are drawn bigger there. */
+	const grand = wideScene ? 1.5 : 1;
 	const signs = paintSigns(scene, art);
 	const lit = (...ids: ProjectId[]) =>
 		scene.lit !== null && ids.includes(scene.lit);
@@ -242,14 +254,14 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			const part = (scene.time * (lit("left") ? 0.48 : 0.16) + i / 3) % 1;
 			robots.cube(
 				(from[0] + (to[0] - from[0]) * part) / 2,
-				(from[1] + (to[1] - from[1]) * part) / 2 - 5,
-				3,
+				(from[1] + (to[1] - from[1]) * part) / 2 - 5 * grand,
+				wideScene ? 5 : 3,
 			);
 		}
 	}
 
 	function drawLadder(seconds: number) {
-		const [x, bottom, top] = layout.ladder;
+		const { x, bottom, top, foot } = layout.ladder;
 		for (let y = top / 2; y < bottom / 2; y++) {
 			brush.rect(x / 2 - 6, y, 1, 1, "#7a4a30");
 			brush.rect(x / 2 + 6, y, 1, 1, "#7a4a30");
@@ -259,7 +271,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		robots.lab(x, y, 0, {
 			blink: scene.beat % 29 === 0,
 			still: true,
-			near: layout.nap.foot,
+			near: foot,
 		});
 		brush.rect(
 			x / 2 + 9 + Math.sin(scene.time * 9) * 3,
@@ -275,36 +287,40 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 	function drawArcade() {
 		if (!layout.arcadePlayer) return;
 		const { screen, lights } = layout.arcadePlayer;
-		for (let i = 0; i < 5; i++) {
-			const on = (Math.floor(scene.time * 4) + i) % 5 < 2;
-			brush.rect(
-				lights[0] / 2 + i * 4,
-				lights[1] / 2 - (i > 2 ? 1 : 0),
-				2,
-				3,
-				on ? ARCADE[i] : "#3a3d4c",
-			);
-		}
+		brush.scaled(lights[0] / 2, lights[1] / 2, grand, () => {
+			for (let i = 0; i < 5; i++) {
+				const on = (Math.floor(scene.time * 4) + i) % 5 < 2;
+				brush.rect(
+					lights[0] / 2 + i * 4,
+					lights[1] / 2 - (i > 2 ? 1 : 0),
+					2,
+					3,
+					on ? ARCADE[i] : "#3a3d4c",
+				);
+			}
+		});
 		const [x, y] = [Math.round(screen[0] / 2), Math.round(screen[1] / 2)];
-		brush.rect(x - 6, y - 5, 13, 10, "#101630");
-		const paddle = (scene.time * 9) % 20;
-		brush.rect(
-			x - 5 + Math.floor(paddle < 10 ? paddle : 20 - paddle),
-			y + 3,
-			3,
-			1,
-			"#5ad1c5",
-		);
-		for (let i = 0; i < 4; i++)
-			if ((Math.floor(scene.time / 1.3) + i) % 5)
-				brush.rect(x - 5 + i * 3, y - 4, 2, 1, ARCADE[i === 3 ? 4 : i]);
-		brush.rect(
-			x - 4 + Math.round(Math.abs(Math.sin(scene.time * 1.9)) * 9),
-			y + 2 - Math.round(Math.abs(Math.sin(scene.time * 2.7)) * 5),
-			1,
-			1,
-			"#fff",
-		);
+		brush.scaled(x, y, grand, () => {
+			brush.rect(x - 6, y - 5, 13, 10, "#101630");
+			const paddle = (scene.time * 9) % 20;
+			brush.rect(
+				x - 5 + Math.floor(paddle < 10 ? paddle : 20 - paddle),
+				y + 3,
+				3,
+				1,
+				"#5ad1c5",
+			);
+			for (let i = 0; i < 4; i++)
+				if ((Math.floor(scene.time / 1.3) + i) % 5)
+					brush.rect(x - 5 + i * 3, y - 4, 2, 1, ARCADE[i === 3 ? 4 : i]);
+			brush.rect(
+				x - 4 + Math.round(Math.abs(Math.sin(scene.time * 1.9)) * 9),
+				y + 2 - Math.round(Math.abs(Math.sin(scene.time * 2.7)) * 5),
+				1,
+				1,
+				"#fff",
+			);
+		});
 	}
 
 	function drawSleepingRobot([x, y]: Point) {
@@ -320,7 +336,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		const [x, y] = [layout.dish[0] / 2, layout.dish[1] / 2];
 		for (let wave = 0; wave < 2; wave++) {
 			const part = (scene.time * 0.6 + wave * 0.5) % 1;
-			const radius = 3 + part * 13;
+			const radius = (3 + part * 13) * grand;
 			brush.faded((1 - part) * (lit("shapens") ? 1 : 0.55), () => {
 				for (let angle = -1.9; angle < 0.35; angle += 0.16)
 					brush.rect(
@@ -364,8 +380,8 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			}
 		}
 		if (layout.fire.logs) {
-			brush.rect(x - 6, y - 1, 12, 2, "#5b3524");
-			brush.rect(x - 4, y - 2, 8, 1, "#7d4a30");
+			brush.rect(x - 9, y - 1, 18, 3, "#5b3524");
+			brush.rect(x - 6, y - 3, 12, 2, "#7d4a30");
 		}
 		heat.forEach((level, i) => {
 			if (level)
@@ -454,7 +470,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 				puffs.splice(i, 1);
 				continue;
 			}
-			const radius = 1 + puff.age * 1.5;
+			const radius = (1 + puff.age * 1.5) * grand;
 			brush.faded(0.42 * (1 - puff.age / 3.4), () =>
 				brush.ellipse(puff.x, puff.y, radius, radius, "#e9dcec"),
 			);
@@ -476,7 +492,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		const y =
 			Math.round((layout.cursor[1] - 24 + Math.cos(time * 0.9) * 12) / 2) +
 			(click < 0.15 ? 2 : 0);
-		const length = wideScene ? 15 : 18;
+		const length = wideScene ? 21 : 18;
 		for (let i = 0; i < length; i++) {
 			const across = Math.round(i * 0.68) + 1;
 			brush.rect(x - 1, y + i, across + 2, 1, "#1b1d33");
@@ -563,7 +579,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		}
 		const { target } = brush;
 		target.textAlign = "center";
-		target.font = "bold 9px sans-serif";
+		target.font = `bold ${wideScene ? 13 : 9}px sans-serif`;
 		for (let i = letters.length - 1; i >= 0; i--) {
 			const letter = letters[i];
 			letter.part += seconds * 0.42;
@@ -648,15 +664,23 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		};
 	});
 
-	function drawNightLights() {
-		const { night } = scene.sky.mix;
-		if (night <= 0.02) return;
+	/** Everyone stands in the same light as the land. Then the lamps go on. */
+	function drawLight() {
+		const { night, sunset } = scene.sky.mix;
 		const { target } = brush;
 		target.globalCompositeOperation = "source-atop";
-		target.globalAlpha = night * 0.2;
-		target.fillStyle = "#2a3a8c";
-		target.fillRect(0, scene.top, scene.width, scene.bottom - scene.top);
+		for (const [color, strength] of [
+			["#8a2f52", sunset * 0.2],
+			["#1a2768", night * 0.32],
+		] as const) {
+			if (strength <= 0.01) continue;
+			target.globalAlpha = strength;
+			target.fillStyle = color;
+			target.fillRect(0, scene.top, scene.width, scene.bottom - scene.top);
+		}
+		target.globalAlpha = 1;
 		target.globalCompositeOperation = "source-over";
+		if (night <= 0.02) return;
 		const glow = (
 			x: number,
 			y: number,
@@ -666,7 +690,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			color: string,
 		) => {
 			target.globalAlpha = night * strength;
-			brush.ellipse(x, y, radiusX, radiusY, color);
+			brush.ellipse(x, y, radiusX * grand, radiusY * grand, color);
 		};
 		const { camera, time } = scene;
 		if (layout.chargingDock) {
@@ -678,13 +702,15 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 				])
 					glow(x / 2 + slide, y / 2, radius, radius, strength, "#5af0e0");
 		}
-		for (const { x, y, width, height } of signs) {
+		for (const { x, y, width, height, studio } of signs) {
+			// Lamplight would turn the black boards grey, and their names hard to read.
+			if (studio) continue;
 			for (const size of [1, 0.7])
 				glow(
 					x / 2 + depth.shift(y, camera),
 					y / 2 - height + 10,
-					width * 0.62 * size,
-					20 * size,
+					(width * 0.62 * size) / grand,
+					(20 * size) / grand,
 					0.05,
 					WARM,
 				);
@@ -762,12 +788,13 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			scene.at(terrain.footOf("shop") + 0.2, drawConveyor);
 			scene.at(terrain.footOf("book") + 0.1, drawBookEyes);
 			scene.at(terrain.footOf("dome") + 0.1, drawDish);
-			scene.at(layout.nap.foot + 0.2, () => drawLadder(seconds));
+			scene.at(layout.ladder.foot, () => drawLadder(seconds));
 			scene.at(layout.fire.at[1] + 2, () => drawFire(seconds));
 
 			const busy = lit("shapens");
 			layout.benches.forEach(([x, y], i) =>
 				scene.at(y, () => {
+					drawShadow(scene, x, y);
 					const jump = busy ? Math.abs(Math.sin(time * 9 + i)) * 12 : 0;
 					robots.lab(x, y - jump, busy ? beat + i : 0, {
 						blink: beat % 23 === i * 5,
@@ -779,15 +806,14 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			);
 			if (layout.campRobots) {
 				const { studio, lab } = layout.campRobots;
-				scene.at(studio[1], () =>
-					robots.studio(studio[0], studio[1], 0, {
-						blink: beat % 19 === 0,
-						idle: true,
-					}),
-				);
-				scene.at(lab[1], () =>
-					robots.lab(lab[0], lab[1], 0, { blink: beat % 19 === 4 }),
-				);
+				scene.at(studio[1], () => {
+					drawShadow(scene, ...studio);
+					robots.studio(...studio, 0, { blink: beat % 19 === 0, idle: true });
+				});
+				scene.at(lab[1], () => {
+					drawShadow(scene, ...lab);
+					robots.lab(...lab, 0, { blink: beat % 19 === 4 });
+				});
 			}
 
 			courierTrip += seconds * (lit("bloxed", "left") ? 0.17 : 0.06);
@@ -824,8 +850,11 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			patrolTrip += seconds * 0.035;
 			const leftward =
 				layout.patrol[0][0] > layout.patrol[layout.patrol.length - 1][0];
+			// Two robots with their dog in between, keeping their distance.
+			const { at: lead, going } = thereAndBack(patrolTrip);
+			const gap = Math.min(0.32, 84 / along(layout.patrol, 0).length);
 			for (let i = 0; i < 3; i++) {
-				const { at, going } = thereAndBack(patrolTrip + i * 0.3);
+				const at = lead * (1 - gap * 2) + i * gap;
 				const { x, y } = along(layout.patrol, at);
 				scene.at(y, () => {
 					drawShadow(scene, x, y);
@@ -844,7 +873,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 			});
 			for (const sign of signs) {
 				// The floating cubes hang in front of the ground their own sign stands on.
-				const foot = sign.id === "bloxed" && wideScene ? 640 : sign.y;
+				const foot = sign.id === "bloxed" && wideScene ? 960 : sign.y;
 				scene.at(foot, () => {
 					brush.offset = depth.shift(sign.y, scene.camera);
 					drawSign(sign);
@@ -862,7 +891,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		jumpFish,
 		floatLetters,
 		drawCard,
-		drawNightLights,
+		drawLight,
 
 		glitch() {
 			glitch = 0.5;
