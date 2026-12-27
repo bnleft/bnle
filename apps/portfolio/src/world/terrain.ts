@@ -765,14 +765,18 @@ export async function createTerrain(
 			prop.sprite !== "flowers" &&
 			prop.sprite !== "firepit"
 		) {
+			const isTree =
+				prop.sprite === "palm" ||
+				prop.sprite === "tree_oak" ||
+				prop.sprite === "tree_pine";
 			groundSurface.save();
 			groundSurface.fillStyle = "rgba(20, 26, 56, 0.22)";
 			groundSurface.beginPath();
 			groundSurface.ellipse(
 				prop.x,
 				prop.y + 3,
-				dw * 0.4,
-				Math.max(5, Math.min(18, dh * 0.08)),
+				dw * (isTree ? 0.18 : 0.4),
+				Math.max(5, Math.min(isTree ? 10 : 18, dh * 0.08)),
 				0,
 				0,
 				Math.PI * 2,

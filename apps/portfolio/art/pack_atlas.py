@@ -101,16 +101,24 @@ def crop_seamless_tile(im: Image.Image, box: tuple[float, float, float, float], 
     side = min(x1 - x0, y1 - y0)
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
     sq = sub.crop((cx - side // 2, cy - side // 2, cx - side // 2 + side, cy - side // 2 + side))
-    # Quantize onto the exact shared 2x2 pixel grid!
+    # Quantize onto the exact shared 2x2 pixel grid with a 4-way periodic toroidal blend (zero tile seams!).
     native = size // GRID
     sq_native = sq.resize((native, native), Image.LANCZOS)
-    a = np.asarray(sq_native).astype(np.float32)
-    b = np.roll(np.roll(a, native // 2, axis=0), native // 2, axis=1)
+    a00 = np.asarray(sq_native).astype(np.float32)
+    h2 = native // 2
+    a01 = np.roll(a00, h2, axis=1)
+    a10 = np.roll(a00, h2, axis=0)
+    a11 = np.roll(a10, h2, axis=1)
     t = np.linspace(0, 1, native, endpoint=False)
-    wx = np.sin(np.pi * t) ** 1.6
-    wy = np.sin(np.pi * t) ** 1.6
-    w2 = np.outer(wy, wx)[..., None]
-    blended = np.clip(a * w2 + b * (1.0 - w2), 0, 255).astype(np.uint8)
+    wx = (np.sin(np.pi * t) ** 2)[None, :, None]
+    wy = (np.sin(np.pi * t) ** 2)[:, None, None]
+    blended = (
+        wy * wx * a00
+        + wy * (1.0 - wx) * a01
+        + (1.0 - wy) * wx * a10
+        + (1.0 - wy) * (1.0 - wx) * a11
+    )
+    blended = np.clip(blended, 0, 255).astype(np.uint8)
     rgba_native = Image.fromarray(
         np.dstack([blended, np.full((native, native, 1), 255, dtype=np.uint8)]),
         "RGBA",
