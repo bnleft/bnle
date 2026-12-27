@@ -1,59 +1,103 @@
-import type { Art } from "./art";
 import { surface } from "./brush";
 import type { Light } from "./clock";
 import { isMoonUp, sunHeight } from "./depth";
 import { drawSnore } from "./residents";
 import { type Scene, random, seeded } from "./scene";
 
-const LIGHTS: readonly Light[] = ["sunset", "day", "night"];
-/** Extra sky past each edge of the painting, for when the view slides. */
-const MARGIN = 192;
 /** Seconds of nobody doing anything before the sun nods off. */
 const BORED = 16;
 
-export function createSky(scene: Scene, art: Art, omitSun = false) {
+type RGB = readonly [number, number, number];
+const SKY_PALETTE: Record<Light, readonly [top: RGB, mid: RGB, horizon: RGB]> =
+	{
+		day: [
+			[66, 152, 224],
+			[118, 194, 240],
+			[218, 242, 248],
+		],
+		sunset: [
+			[62, 68, 138],
+			[192, 108, 138],
+			[255, 194, 128],
+		],
+		night: [
+			[20, 26, 66],
+			[34, 46, 98],
+			[58, 76, 132],
+		],
+	};
+
+const CLOUD_PALETTE: Record<Light, readonly [hi: RGB, body: RGB, shade: RGB]> =
+	{
+		day: [
+			[255, 252, 240],
+			[242, 236, 222],
+			[194, 212, 232],
+		],
+		sunset: [
+			[255, 226, 178],
+			[244, 170, 146],
+			[152, 100, 138],
+		],
+		night: [
+			[128, 148, 196],
+			[84, 102, 154],
+			[48, 60, 104],
+		],
+	};
+
+const blend3 = (a: RGB, b: RGB, t: number): RGB => [
+	Math.round(a[0] + (b[0] - a[0]) * t),
+	Math.round(a[1] + (b[1] - a[1]) * t),
+	Math.round(a[2] + (b[2] - a[2]) * t),
+];
+const toCss = ([r, g, b]: RGB) => `rgb(${r} ${g} ${b})`;
+
+type Cloud = {
+	x: number;
+	y: number;
+	puffs: readonly (readonly [dx: number, dy: number, rx: number, ry: number])[];
+	w: number;
+	h: number;
+	speed: number;
+};
+
+/** Procedural HD pixel-art sky, layered drifting clouds, stars, sun/moon beams, and interactive rain. */
+export function createSky(scene: Scene, omitSun = false) {
 	const { layout, depth, width, horizon, brush, terrain } = scene;
 	const radius = layout.sun.radius / 2;
 	const wideScene = layout.kind === "wide";
 
-	const skies = {} as Record<Light, HTMLCanvasElement>;
-	for (const light of LIGHTS) {
-		const painting = art.sky[light];
-		const rows = painting.naturalHeight;
-		const target = surface(width + MARGIN * 2, rows);
-		target.drawImage(painting, MARGIN, 0);
-		target.scale(-1, 1);
-		target.drawImage(painting, 0, 0, MARGIN, rows, -MARGIN, 0, MARGIN, rows);
-		target.drawImage(
-			painting,
-			width - MARGIN,
-			0,
-			MARGIN,
-			rows,
-			-(width + MARGIN * 2),
-			0,
-			MARGIN,
-			rows,
-		);
-		skies[light] = target.canvas;
-	}
-	const cloudReader = surface(width, art.cloud.sunset.naturalHeight);
-	cloudReader.drawImage(art.cloud.sunset, 0, 0);
-	const cloudPixels = cloudReader.getImageData(
-		0,
-		0,
-		width,
-		art.cloud.sunset.naturalHeight,
-	);
-
-	const starRandom = seeded(wideScene ? 101 : 202);
-	const stars = Array.from({ length: wideScene ? 46 : 34 }, () => ({
-		x: starRandom() * width,
-		y: starRandom() * horizon * 0.6,
-		beat: starRandom() * 6,
+	const rng = seeded(wideScene ? 101 : 202);
+	const stars = Array.from({ length: wideScene ? 64 : 42 }, () => ({
+		x: rng() * width,
+		y: rng() * horizon * 0.68,
+		beat: rng() * 6,
 	}));
+
+	// Generate fluffy layered pixel-art clouds evenly across the sky
+	const cloudCount = wideScene ? 14 : 6;
+	const clouds: Cloud[] = Array.from({ length: cloudCount }, (_, i) => {
+		const baseX = ((i + 0.5) / cloudCount) * width + (rng() - 0.5) * 140;
+		const baseY = horizon * (0.18 + rng() * 0.56);
+		const big = 0.8 + rng() * 0.65;
+		const puffs: [number, number, number, number][] = [
+			[-52 * big, 10 * big, 34 * big, 18 * big],
+			[-18 * big, -6 * big, 44 * big, 26 * big],
+			[22 * big, -2 * big, 38 * big, 22 * big],
+			[56 * big, 12 * big, 30 * big, 16 * big],
+		];
+		return {
+			x: ((baseX % width) + width) % width,
+			y: baseY,
+			puffs,
+			w: Math.round(170 * big),
+			h: Math.round(70 * big),
+			speed: 3.2 + (i % 3) * 1.1,
+		};
+	});
+
 	const rain: { x: number; y: number; floor: number; speed: number }[] = [];
-	const drift = () => (scene.time * 3.2) % width;
 	let lookX = 0;
 	let lookY = 0;
 	let raining = 0;
@@ -62,16 +106,51 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 
 	const skySlide = () => Math.round(scene.camera * layout.depth.slide * 1.25);
 	const sunSlide = () => Math.round(scene.camera * layout.depth.slide * 1.7);
-	/** Draw all three paintings on top of each other, as strong as the light asks for. */
-	function blend(pictures: Record<Light, CanvasImageSource>, x: number) {
+
+	function mixPalette(
+		table: Record<Light, readonly [RGB, RGB, RGB]>,
+	): [RGB, RGB, RGB] {
+		const { day, sunset, night } = scene.sky.mix;
+		const mixColor = (idx: 0 | 1 | 2): RGB => [
+			Math.round(
+				table.day[idx][0] * day +
+					table.sunset[idx][0] * sunset +
+					table.night[idx][0] * night,
+			),
+			Math.round(
+				table.day[idx][1] * day +
+					table.sunset[idx][1] * sunset +
+					table.night[idx][1] * night,
+			),
+			Math.round(
+				table.day[idx][2] * day +
+					table.sunset[idx][2] * sunset +
+					table.night[idx][2] * night,
+			),
+		];
+		return [mixColor(0), mixColor(1), mixColor(2)];
+	}
+
+	/** Stepped pixel-art sky gradient bands (matches crisp pixel art better than smooth canvas gradients). */
+	function drawBackdrop() {
 		const { target } = brush;
-		for (const light of LIGHTS) {
-			const strength = light === "sunset" ? 1 : scene.sky.mix[light];
-			if (!strength) continue;
-			target.globalAlpha = strength;
-			target.drawImage(pictures[light], x, 0);
+		const [topC, midC, horC] = mixPalette(SKY_PALETTE);
+		const bands = 24;
+		const bandH = Math.ceil(horizon / bands);
+		for (let i = 0; i < bands; i++) {
+			const t = i / (bands - 1);
+			const col =
+				t < 0.55
+					? blend3(topC, midC, t / 0.55)
+					: blend3(midC, horC, (t - 0.55) / 0.45);
+			target.fillStyle = toCss(col);
+			target.fillRect(
+				scene.left,
+				i * bandH,
+				scene.right - scene.left,
+				Math.min(bandH + 1, horizon - i * bandH),
+			);
 		}
-		target.globalAlpha = 1;
 	}
 
 	function drawStars() {
@@ -93,7 +172,42 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		brush.offset = 0;
 	}
 
-	/** The unlit part of the moon, as it really is tonight. */
+	const wrap = (x: number) => ((x % width) + width) % width;
+
+	function drawClouds() {
+		const [hi, body, shade] = mixPalette(CLOUD_PALETTE);
+		const [hiCss, bodyCss, shadeCss] = [toCss(hi), toCss(body), toCss(shade)];
+		const slide = skySlide();
+		brush.offset = 0;
+		for (const cloud of clouds) {
+			const cx = wrap(cloud.x + scene.time * cloud.speed) + slide;
+			for (const ox of [cx, cx - width, cx + width]) {
+				if (ox + cloud.w < scene.left || ox - cloud.w > scene.right) continue;
+				// Flat-bottom cozy cumulus silhouette: shade belly, main body, bright sunlit crown
+				for (const [dx, dy, rx, ry] of cloud.puffs)
+					brush.ellipse(
+						ox + dx,
+						cloud.y + dy + 5,
+						rx,
+						ry * 0.85,
+						shadeCss,
+						horizon,
+					);
+				for (const [dx, dy, rx, ry] of cloud.puffs)
+					brush.ellipse(ox + dx, cloud.y + dy, rx, ry, bodyCss, horizon);
+				for (const [dx, dy, rx, ry] of cloud.puffs)
+					brush.ellipse(
+						ox + dx - 3,
+						cloud.y + dy - 4,
+						rx * 0.78,
+						ry * 0.65,
+						hiCss,
+						horizon,
+					);
+			}
+		}
+	}
+
 	function drawMoonShadow(x: number, y: number) {
 		const { target } = brush;
 		const curve = Math.cos(scene.sky.phase * Math.PI * 2);
@@ -115,7 +229,7 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		target.globalAlpha = 1;
 	}
 
-	/** Soft beams around the sun or moon: two sets that take turns, so the light seems to breathe. */
+	/** Soft stepped pixel beams around the sun or moon. */
 	const reach = Math.round(radius * 3.1);
 	const beams = [0, 1].map((set) => {
 		const layer = surface(reach * 2, reach * 2);
@@ -129,7 +243,6 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 				const beam = Math.sin(angle * 13) + 0.6 * Math.sin(angle * 5 + 1);
 				if (beam < 0.55) continue;
 				const fade = 1 - (distance - radius) / (reach - radius);
-				// In steps, so the beams have edges like everything else here.
 				image.data[(row * reach * 2 + column) * 4 + 3] =
 					Math.ceil(fade * 6) * 9;
 			}
@@ -239,35 +352,31 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			drawSnore(brush, scene.time, x + radius * 0.8, y - radius * 0.7, 1.8);
 	}
 
-	const wrap = (x: number) => ((x % width) + width) % width;
-
 	return {
 		sunSlide,
 
 		draw(seconds: number, idle: number, hurrying: boolean) {
-			blend(skies, skySlide() - MARGIN);
+			drawBackdrop();
 			drawStars();
 			if (!omitSun) drawSun(seconds, idle, hurrying);
-			const x = wrap(Math.round(drift()) + skySlide());
-			blend(art.cloud, x);
-			blend(art.cloud, x - width);
+			drawClouds();
 		},
 
 		/** Poke the sky at a spot. A cloud rains, and enough poking makes it `"pour"`. */
 		poke(x: number, y: number): "cloud" | "pour" | "sky" {
-			const column = wrap(Math.floor(x) - Math.round(drift()) - skySlide());
-			let cloud = false;
-			for (let j = -12; j <= 12; j += 6) {
-				for (let i = -12; i <= 12; i += 6) {
-					if (
-						cloudPixels.data[
-							((Math.floor(y) + j) * width + column + i) * 4 + 3
-						] > 0
-					)
-						cloud = true;
+			const slide = skySlide();
+			let hit = false;
+			for (const cloud of clouds) {
+				const cx = wrap(cloud.x + scene.time * cloud.speed) + slide;
+				for (const ox of [cx, cx - width, cx + width]) {
+					for (const [dx, dy, rx, ry] of cloud.puffs) {
+						const nx = (x - (ox + dx)) / (rx + 8);
+						const ny = (y - (cloud.y + dy)) / (ry + 8);
+						if (nx * nx + ny * ny <= 1) hit = true;
+					}
 				}
 			}
-			if (!cloud) return "sky";
+			if (!hit) return "sky";
 			raining = 5;
 			rainX = x;
 			pokes = [...pokes.filter((time) => scene.time - time < 7), scene.time];
@@ -299,7 +408,7 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 				if (drop.y < drop.floor) continue;
 				const x = drop.x - depth.shift(drop.floor * 2, scene.camera);
 				if (terrain.isWater(x, drop.floor))
-					terrain.ripple(x, drop.floor, 1.1, 2);
+					terrain.ripple(x, drop.floor, 1.1, 3);
 				else brush.rect(drop.x - 2, drop.floor, 6, 2, "#dff0ff");
 				rain.splice(i, 1);
 			}

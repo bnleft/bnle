@@ -7,24 +7,34 @@ const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
 const FRAME_SLIDE = 18;
 
-/** What is right in front of us: plants that slide past faster than the world, and now and then a face. */
+/** What is right in front of us: lush close-up foliage from the shared atlas, and now and then a peeking face. */
 export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
 	/** Rows at the bottom of the picture that the close-up plants reach. */
-	const ROWS = wideScene ? 360 : 240;
+	const ROWS = wideScene ? 260 : 200;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
-	const plants = layout.plants.map(([plant, x, sink]) => {
-		const [from, size] = art.plants.cuts[plant];
-		const cut = surface(size, art.plants.height);
-		cut.drawImage(art.plants.sheet, -from, 0);
+	const [psx, psy, psw, psh] = art.sprites.plant;
+	const plants = layout.plants.map(([variant, x, sink]) => {
+		const scale = wideScene
+			? 0.88 + (variant % 3) * 0.12
+			: 0.72 + (variant % 2) * 0.14;
+		const pw = Math.round(psw * scale);
+		const ph = Math.round(psh * scale);
+		const cut = surface(pw, ph);
+		cut.imageSmoothingEnabled = false;
+		if (variant % 2 === 1) {
+			cut.translate(pw, 0);
+			cut.scale(-1, 1);
+		}
+		cut.drawImage(art.atlas, psx, psy, psw, psh, 0, 0, pw, ph);
 		return {
-			plant,
+			variant,
 			x,
-			width: size,
-			height: art.plants.height,
-			sink: Math.round(art.plants.height * sink),
+			width: pw,
+			height: ph,
+			sink: Math.round(ph * sink),
 			picture: cut.canvas,
 		};
 	});
@@ -72,7 +82,6 @@ export function createForeground(scene: Scene, art: Art) {
 			for (const plant of plants) {
 				const top = height - plant.height + plant.sink;
 				let left = plant.x + slide;
-				// Plants that frame the picture never slide away from its edge.
 				if (plant.x < 0) left = Math.min(-10, left);
 				else if (plant.x + plant.width > width)
 					left = Math.max(
@@ -81,13 +90,10 @@ export function createForeground(scene: Scene, art: Art) {
 						left,
 					);
 				const slices = 8;
-				const stiff = plant.plant === 2;
 				for (let i = 0; i < slices; i++) {
 					const from = Math.round((i * plant.height) / slices);
 					const rows = Math.round(((i + 1) * plant.height) / slices) - from;
-					const bend = stiff
-						? 0
-						: ((slices - i) / slices) * (plant.plant === 1 ? 4.8 : 2.6);
+					const bend = ((slices - i) / slices) * 3.4;
 					const sway = Math.round(
 						Math.sin(scene.time * 1.1 + plant.x + i * 0.35) * bend,
 					);
@@ -109,8 +115,8 @@ export function createForeground(scene: Scene, art: Art) {
 			layer.globalCompositeOperation = "source-atop";
 			const { night, sunset } = scene.sky.mix;
 			for (const [color, strength] of [
-				["#141c4a", night * 0.62],
-				["#7a2f5a", sunset * 0.3],
+				["#141c4a", night * 0.58],
+				["#7a2f5a", sunset * 0.28],
 			] as const) {
 				if (strength <= 0.01) continue;
 				layer.globalAlpha = strength;

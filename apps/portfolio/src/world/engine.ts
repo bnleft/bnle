@@ -166,7 +166,7 @@ export async function startWorld({
 	const robots = createRobots(scene);
 	const scenery = createScenery(scene, art, robots, omitRoaming);
 	const residents = createResidents(scene);
-	const sky = createSky(scene, art, omitSun);
+	const sky = createSky(scene, omitSun);
 	const foreground = createForeground(scene, art);
 
 	// ---- the links stay on what they are painted on
@@ -300,7 +300,7 @@ export async function startWorld({
 		}
 	}
 
-	/** Everyone and everything that stands somewhere, from far to near. A thing rubs out whoever is behind it. */
+	/** Everyone and everything that stands somewhere, from far to near in one true Y-sorted pass. */
 	function drawCrowd(seconds: number) {
 		queue.length = robots.heads.length = robots.redLights.length = 0;
 		scenery.stand(seconds);
@@ -319,13 +319,11 @@ export async function startWorld({
 				brush.offset = depth.shift(foot, scene.camera);
 				draw();
 			} else if (thing) {
-				crowd.globalCompositeOperation = "destination-out";
 				crowd.drawImage(
 					thing.surface.canvas,
 					thing.x + depth.shift(thing.foot, scene.camera),
 					thing.y,
 				);
-				crowd.globalCompositeOperation = "source-over";
 			}
 		}
 		brush.offset = 0;
@@ -379,6 +377,15 @@ export async function startWorld({
 
 		crowd.clearRect(left, top, spanW, spanH);
 		terrain.refresh(scene);
+		terrain.drawGround(
+			crowd,
+			top,
+			bottom,
+			left,
+			right,
+			scene.camera,
+			scene.time,
+		);
 		drawCrowd(seconds);
 		scenery.float(seconds);
 		terrain.settle(
@@ -403,13 +410,6 @@ export async function startWorld({
 			sky.draw(seconds, idle, shift !== wantedShift);
 			brush.target = crowd;
 		}
-		terrain.drawGround(screen, top, bottom, left, right, scene.camera);
-		for (const thing of terrain.visible(top, bottom, left, right, scene.camera))
-			screen.drawImage(
-				thing.surface.canvas,
-				thing.x + depth.shift(thing.foot, scene.camera),
-				thing.y,
-			);
 		screen.drawImage(
 			crowd.canvas,
 			left,
@@ -503,8 +503,8 @@ export async function startWorld({
 			return tip();
 		}
 		const [column, row] = [Math.floor(x / 2), Math.floor(y / 2)];
-		const { index } = terrain.under(column, row, scene.camera);
-		if (terrain.isAir(index)) {
+		const { index, thing } = terrain.under(column, row, scene.camera);
+		if (terrain.isAir(index, thing)) {
 			const poked = sky.poke(column, row);
 			if (poked === "pour") residents.storm();
 			if (poked === "sky")
@@ -519,7 +519,7 @@ export async function startWorld({
 				});
 			return;
 		}
-		if (terrain.isWaterIndex(index)) {
+		if (terrain.isWaterIndex(index, thing)) {
 			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 8);
 			return scene.sparkle(column, row, "#d8f4ec", 11);
 		}
@@ -562,7 +562,7 @@ export async function startWorld({
 			const mouse = event.pointerType === "mouse";
 			if (mouse) {
 				const thing = terrain.under(pointer.x, pointer.y, scene.camera).thing;
-				point(thing ? (LANDMARKS[thing.name] ?? null) : null);
+				point(thing ? (thing.landmark ?? LANDMARKS[thing.name] ?? null) : null);
 			}
 			if (moved > 2 && moved < 120)
 				terrain.ripple(

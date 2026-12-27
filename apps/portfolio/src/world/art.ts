@@ -1,19 +1,8 @@
-import tallObjects from "@/assets/world/tall/objects.json";
-import tallPlants from "@/assets/world/tall/plants.json";
-import wideObjects from "@/assets/world/wide/objects.json";
-import widePlants from "@/assets/world/wide/plants.json";
+import atlasMeta from "@/assets/world/atlas.json";
+import atlasUrl from "@/assets/world/atlas.webp?url";
 import { type ProjectId, projects } from "@/data/links";
-import type { Light } from "./clock";
 import type { Kind } from "./layout";
 
-const pictures = import.meta.glob<string>(
-	"../assets/world/{wide,tall}/{sky,cloud,ground,objects,materials,plants}*.{webp,png}",
-	{
-		eager: true,
-		query: "?url",
-		import: "default",
-	},
-);
 const logos = import.meta.glob<string>("../assets/projects/*.svg", {
 	eager: true,
 	query: "?raw",
@@ -31,32 +20,19 @@ function logoUrl(icon: string) {
 	return `data:image/svg+xml,${encodeURIComponent(sized)}`;
 }
 
-/** Name, foot line in world units, then place, size and place on the object sheet in picture pixels. */
-type ObjectRow = [
-	name: string,
-	foot: number,
+export type SpriteName = keyof typeof atlasMeta;
+/** Atlas rectangle: x, y, width, height, and foot Y offset from top in picture pixels. */
+export type AtlasRect = readonly [
 	x: number,
 	y: number,
 	width: number,
 	height: number,
-	sheetX: number,
-	sheetY: number,
+	foot: number,
 ];
 
-export type Lit = Record<Light, HTMLImageElement>;
 export type Art = {
-	sky: Lit;
-	cloud: Lit;
-	ground: Lit;
-	objects: Lit;
-	materials: HTMLImageElement;
-	objectNumbers: HTMLImageElement;
-	objectTable: ObjectRow[];
-	plants: {
-		sheet: HTMLImageElement;
-		height: number;
-		cuts: [x: number, width: number][];
-	};
+	atlas: HTMLImageElement;
+	sprites: Record<SpriteName, AtlasRect>;
 	icons: Record<ProjectId, HTMLImageElement>;
 };
 
@@ -74,51 +50,15 @@ async function load(url: string | undefined, signal: AbortSignal) {
 	return image;
 }
 
-/** Fetch everything one world needs. Rejects if any of it fails, so the world never starts half drawn. */
-export async function loadArt(kind: Kind, signal: AbortSignal): Promise<Art> {
-	const picture = (file: string) =>
-		load(pictures[`../assets/world/${kind}/${file}`], signal);
-	const lit = async (layer: string): Promise<Lit> => {
-		const [day, sunset, night] = await Promise.all([
-			picture(`${layer}-day.webp`),
-			picture(`${layer}-sunset.webp`),
-			picture(`${layer}-night.webp`),
-		]);
-		return { day, sunset, night };
-	};
-	const [
-		sky,
-		cloud,
-		ground,
-		objects,
-		materials,
-		objectNumbers,
-		sheet,
-		...icon
-	] = await Promise.all([
-		lit("sky"),
-		lit("cloud"),
-		lit("ground"),
-		lit("objects"),
-		picture("materials.png"),
-		picture("objects.png"),
-		picture("plants.webp"),
+/** Fetch the shared modular pixel-art sprite atlas and project icons. */
+export async function loadArt(_kind: Kind, signal: AbortSignal): Promise<Art> {
+	const [atlas, ...icon] = await Promise.all([
+		load(atlasUrl, signal),
 		...projects.map((project) => load(logoUrl(project.icon), signal)),
 	]);
-	const plantTable = kind === "wide" ? widePlants : tallPlants;
 	return {
-		sky,
-		cloud,
-		ground,
-		objects,
-		materials,
-		objectNumbers,
-		objectTable: (kind === "wide" ? wideObjects : tallObjects) as ObjectRow[],
-		plants: {
-			sheet,
-			height: plantTable.height,
-			cuts: plantTable.plants as [number, number][],
-		},
+		atlas,
+		sprites: atlasMeta as unknown as Record<SpriteName, AtlasRect>,
 		icons: Object.fromEntries(
 			projects.map((project, i) => [project.id, icon[i]]),
 		) as Record<ProjectId, HTMLImageElement>,

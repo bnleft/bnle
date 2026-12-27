@@ -904,16 +904,17 @@ export function createScenery(
 		const left = Math.round(x / 2 - width / 2);
 		const ground = Math.round(y / 2);
 		const posts = height - BOARD_HEIGHT;
-		const lift = lit(id) ? 4 : 0;
+		const lift = lit(id) ? 3 : 0;
+		const inset = Math.max(18, Math.round(width * 0.18));
 		// Soft cast ground shadow matching the world's lighting direction
 		brush.faded(0.24, () =>
-			brush.ellipse(left + width / 2, ground + 2, width * 0.47, 4.5, "#141a3c"),
+			brush.ellipse(left + width / 2, ground + 2, width * 0.42, 4, "#141a3c"),
 		);
 		const [rim, body, shine, shade, overhang] = studio
 			? ["#141724", "#3d4457", "#6b758c", "#262b38", "#0c0e16"]
 			: ["#2b1a16", "#875231", "#b57948", "#5e3620", "#3a2117"];
-		// Symmetric grained/bolted posts stay planted in the ground while hovering nudges only the board up.
-		for (const post of [left + 15, left + width - 23]) {
+		// Sturdy inset posts stay planted on flat terrain while hovering nudges only the board up slightly.
+		for (const post of [left + inset, left + width - inset - 8]) {
 			brush.faded(0.32, () =>
 				brush.ellipse(post + 4, ground + 1, 8, 3, "#141a3c"),
 			);
@@ -932,7 +933,8 @@ export function createScenery(
 				brush.rect(post + 2, ground - 9, 4, 1, shade);
 				brush.rect(post + 3, ground - 5, 3, 1, shade);
 			}
-			const footing = terrain.groundAt(post + 4, ground);
+			const footing =
+				id === "bruhs" ? "sand" : terrain.groundAt(post + 4, ground);
 			if (footing === "grass") {
 				// Organic varied-height grass tuft cluster matching the painted terrain
 				const tufts = [
@@ -987,14 +989,14 @@ export function createScenery(
 		};
 	});
 
-	/** Everyone stands in the same light as the land. Then the lamps go on. */
+	/** Everyone stands in the same real-time sunset/night light as the land. Then the lamps go on. */
 	function drawLight() {
 		const { night, sunset } = scene.sky.mix;
 		const { target } = brush;
 		target.globalCompositeOperation = "source-atop";
 		for (const [color, strength] of [
-			["#8a2f52", sunset * 0.2],
-			["#1a2768", night * 0.32],
+			["#8e334e", sunset * 0.28],
+			["#131e58", night * 0.56],
 		] as const) {
 			if (strength <= 0.01) continue;
 			target.globalAlpha = strength;
@@ -1022,11 +1024,11 @@ export function createScenery(
 		};
 		const { camera, time } = scene;
 		if (layout.chargingDock) {
-			const slide = depth.shift(terrain.footOf("caps"), camera);
+			const slide = depth.shift(terrain.footOf("cap_1"), camera);
 			for (const [x, y] of layout.chargingDock.lamps)
 				for (const [radius, strength] of [
-					[12, 0.12],
-					[6, 0.22],
+					[12, 0.14],
+					[6, 0.26],
 				])
 					glow(x / 2 + slide, y / 2, radius, radius, strength, "#5af0e0");
 		}
@@ -1205,8 +1207,11 @@ export function createScenery(
 				}
 			});
 			for (const sign of signs) {
-				// The floating cubes hang in front of the ground their own sign stands on.
-				const foot = sign.id === "bloxed" && wideScene ? 1920 : sign.y;
+				// The floating cubes hang over the edge of their island, so the bloxed sign always stands in front of them.
+				const foot =
+					sign.id === "bloxed"
+						? Math.max(sign.y, terrain.footOf("cubes") + 10)
+						: sign.y;
 				scene.at(foot, () => {
 					brush.offset = depth.shift(sign.y, scene.camera);
 					drawSign(sign);

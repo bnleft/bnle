@@ -37,18 +37,33 @@ function signs(kind: Kind, camera = 0): Box[] {
 	});
 }
 
+import { worldMaps } from "../src/world/map.ts";
+
 function object(kind: Kind, wanted: string, camera = 0): Box {
-	const objects = JSON.parse(
+	const atlas = JSON.parse(
 		readFileSync(
-			new URL(`../src/assets/world/${kind}/objects.json`, import.meta.url),
+			new URL("../src/assets/world/atlas.json", import.meta.url),
 			"utf8",
 		),
-	);
-	const [name, foot, x, y, width, height] = objects.find(
-		([name]: [string]) => name === wanted,
-	);
+	) as Record<string, [number, number, number, number, number]>;
+	const prop = worldMaps[kind].props.find((p) => p.id === wanted);
+	assert.ok(prop, `missing prop ${wanted} in ${kind}`);
+	const [, , sw, sh, sfoot] = atlas[prop.sprite];
+	const scale = prop.scale ?? 1;
+	const [, cropW] = prop.crop ?? [0, sw];
+	const width = Math.max(1, Math.round(cropW * scale));
+	const height = Math.max(1, Math.round(sh * scale));
+	const foot = (prop.foot ?? prop.y) * 2;
+	const x = Math.round(prop.x - width / 2);
+	const y = Math.round(prop.y - Math.round(sfoot * scale));
 	const left = x + depthOf(layouts[kind]).shift(foot, camera);
-	return { name, left, right: left + width, top: y, bottom: y + height };
+	return {
+		name: prop.id,
+		left,
+		right: left + width,
+		top: y,
+		bottom: y + height,
+	};
 }
 const signpost = (kind: Kind, camera = 0) => object(kind, "post", camera);
 

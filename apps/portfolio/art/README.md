@@ -1,11 +1,9 @@
 # World artwork
 
-`./build.sh` turns the painted scenes in `source/` into the layers the site downloads, in `../src/assets/world/`. It needs Python 3 with Pillow, NumPy and SciPy, and takes about 10 seconds.
+The world uses a **Hybrid Procedural Tilemap + Modular Sprite Atlas** architecture shared across desktop (`wide`, `2976×1134`) and mobile (`tall`, `756×2388`):
 
-- `source/` holds the painted scenes. Names ending in `-d`/`-day`, `-s` or nothing, and `-n`/`-night` are day, sunset and night. `sg-*` are colour maps that say which pixels belong to which object. `fg` is the close-up plants.
-- `prompts/` holds the briefs the scenes were made from, for painting more in the same style.
-- `scenes.py` stitches scenes together and finds sky, clouds, water, grass and sand.
-- `layers.py` cuts out the objects, fills in what was behind them, moves the windmill and the book, enlarges the signpost and the name, and gives the land its sunset and night light.
-- `stills.mjs` draws the still pictures from the running engine.
-
-The wide world runs at 1.5x of the paintings' native pixels (2976x1134) and the tall one at full 1x native resolution (756x2388) (`SCALE` in `scenes.py`, `F` in `layers.py`). More pixels make buildings bigger and crisper next to the bruhs and robots.
+- `sprites/` holds the 4 style-locked HD pixel-art sprite sheets (`sheet1_tech`, `sheet2_center`, `sheet3_science_beach`, `sheet4_nature`) on solid magenta `#FF00FF` backgrounds.
+- `pack_atlas.py` chroma-keys, trims, de-fringes, scales, and shelf-packs all 24 modular sprites into a single shared `../src/assets/world/atlas.webp` (~260 KB) + `atlas.json` manifest. Run `./build.sh` to rebuild it (needs Python 3 with Pillow and NumPy).
+- `../src/world/map.ts` declares the islands, cliffs, roads, bridges, and prop placements for both `wide` and `tall`.
+- `../src/world/terrain.ts` bakes the HD pixel-art ocean, seafoam, cliffs, grass meadows, beaches, dirt roads, and Y-sorted bridges directly in code, and `../src/world/sky.ts` renders the procedural sky, stars, sun/moon, and clouds.
+- `stills.mjs` captures the 6 static pre-paint / reduced-motion fallback images (`{wide,tall}/still-{day,sunset,night}.webp`) from the running engine.

@@ -43,7 +43,7 @@ async function draw(kind, light, attempt = 0) {
 		}
 		const image = await sharp(Buffer.from(picture, "base64"))
 			.webp({
-				quality: kind === "wide" ? 74 : 78,
+				quality: kind === "wide" ? 70 : 76,
 				effort: 6,
 				smartSubsample: true,
 			})
