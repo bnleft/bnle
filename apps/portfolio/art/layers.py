@@ -3,7 +3,7 @@
 usage: layers.py wide|tall   (after scenes.py; writes src/assets/world/)
 """
 import json,os,sys,numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 WHICH=sys.argv[1];k={'wide':'d','tall':'p'}[WHICH];BLD='.build';DST=f'../src/assets/world/{WHICH}';os.makedirs(DST,exist_ok=True)
 LIGHT={'s':'sunset','d':'day','n':'night'}
@@ -36,7 +36,14 @@ if k=='d':
     b=pick(B,dict(white='letters',purple='post',pink='house',tree='tree',gray='dome',blue='book',green='palm',yellow='hut',red='beach',brown='fence'))
     for n,m in b.items():m=m.copy();m[:,:mid-east]=False;put(n,m,east)
     M['fence'][z(670):,z(680):z(840)]=False    # the bridge stays on the ground, people walk on it
-    base={'beach':world(554),'pad':world(513),'dome':world(550)}
+    # Cut out only the front wooden railing & posts of the bridge so walkers pass behind it
+    rail=Image.new('L',(1984,756),0);rd=ImageDraw.Draw(rail)
+    for box in [(721,720,730,744),(746,719,754,738),(771,713,778,730),(794,705,801,722),(817,694,825,714)]:
+        rd.rectangle(box,fill=255)
+    rd.line([(725,726),(750,724),(775,717),(798,709),(821,699)],fill=255,width=4)
+    rd.line([(725,740),(750,735),(775,728),(798,720),(821,711)],fill=255,width=4)
+    M['bridgeRail']=np.asarray(rail.resize((W,H),Image.BILINEAR))>127
+    base={'beach':world(554),'pad':world(513),'dome':world(550),'bridgeRail':world(744)}
 else:
     W,H,HZ=z(756),z(2388),int(np.ceil(514*F));A=cls('sg-p1');B=cls('sg-p2');M={}
     def put(n,m,y0):
@@ -45,11 +52,18 @@ else:
     for n,m in a.items():m=m.copy();m[(z(1320) if n=='fence' else z(1244)):]=False;put(n,m,0)
     b=pick(B,dict(magenta='arch',yellow='shop',red='cubes',orange='mill',gray='dome',blue='flag'))
     for n,m in b.items():m=m.copy();m[:z(200)]=False;put(n,m,z(1044))
+    # Cut out only the front rope railing & front posts of the rope bridge so couriers pass behind it
+    rail=Image.new('L',(756,2388),0);rd=ImageDraw.Draw(rail)
+    rd.rectangle((362,1599,372,1635),fill=255)
+    rd.rectangle((545,1591,556,1624),fill=255)
+    rd.line([(369,1606),(390,1615),(415,1621),(442,1625),(470,1626),(498,1622),(522,1612),(546,1598)],fill=255,width=4)
+    M['bridgeRail']=np.asarray(rail.resize((W,H),Image.BILINEAR))>127 if (W,H)!=(756,2388) else np.asarray(rail)>127
+    base={'bridgeRail':world(1646)}
 SPLIT={'house','tree','fence','flag','letters'} if k=='p' else {'house','tree','fence'}
 crumb=(F/.5)**2
 objs=[];ids=np.zeros((H,W),np.uint8)
 for n,m in M.items():
-    if n not in('letters','arch','fence','flag','beach','palm','post'):m=nd.binary_fill_holes(m)
+    if n not in('letters','arch','fence','flag','beach','palm','post','bridgeRail'):m=nd.binary_fill_holes(m)
     lab,c=nd.label(m,np.ones((3,3)));sz=nd.sum(m,lab,range(c+1))/crumb
     parts=[]
     if n=='letters' and k=='p':
@@ -152,7 +166,7 @@ for i,o in enumerate(objs):foot[o[1]]=o[2]/2
 foot=foot[oi[0],oi[1]]
 lamps=np.ones((H,W))   # yellow things that are not lamps
 for o in objs:
-    if o[0] in('arch','beach','palm','hut','letters','letters2'):lamps[o[1]]=0
+    if o[0] in('arch','beach','palm','hut','letters','letters2','bridgeRail'):lamps[o[1]]=0
 xs=np.arange(W);sea=nd.binary_dilation(M['letters'],iterations=5) if k=='d' else None
 if k=='d':gm[(Y>=HZ)&(Y<z(462))&sea]=2
 cut=lambda full,b:np.asarray(resample(Image.fromarray(full[b['rows']][:,b['x0']:b['x1']][b['near'][0],b['near'][1]]),b['w'],b['h'],sharp=125)).astype(float)
@@ -168,7 +182,7 @@ for t in 'sdn':
     Image.fromarray(g.astype('uint8')).save(f'{DST}/ground-{LIGHT[t]}.webp',quality=QUALITY,method=6)
     o=relight(lo,t,down(foot)[...,None],lamps)
     for q in objs:
-        if q[0] in('letters','letters2','post'):continue
+        if q[0] in('letters','letters2','post','bridgeRail'):continue
         yy,xx=np.where(q[1]);box=(slice(yy.min(),yy.max()+1),slice(xx.min(),xx.max()+1));m=q[1][box]
         o[box]=np.where(m[...,None],rim(o[box],m,W/2-xx.min()-MOVE.get(q[0],(0,0))[0]*F,t),o[box])
     for q in objs:

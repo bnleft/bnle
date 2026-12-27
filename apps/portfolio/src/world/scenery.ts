@@ -32,111 +32,106 @@ export type Sign = {
 	studio: boolean;
 };
 
-/** Crisp pixel-art icons for the wooden navigation signpost. */
+/** Hand-crafted 2x HD pixel-art icons for the wooden navigation signpost. */
 const PROFILE_GLYPHS: Record<string, string[]> = {
 	github: [
-		"..##...##..",
-		"..#######..",
-		".#########.",
-		"###########",
-		"###########",
-		"###########",
-		".#########.",
-		"..#######..",
-		"#..#####...",
-		".#######...",
-		"...##.##...",
+		"....###......###....",
+		"...#####....#####...",
+		"...##############...",
+		"..################..",
+		".##################.",
+		".##################.",
+		"####################",
+		"####################",
+		"####################",
+		"####################",
+		".##################.",
+		".##################.",
+		"..################..",
+		"...##############...",
+		"#....##########.....",
+		"###..##########.....",
+		".##############.....",
+		"...############.....",
+		".....####..####.....",
+		".....####..####.....",
 	],
 	linkedin: [
-		".#########.",
-		"###########",
-		"##.########",
-		"###########",
-		"##.##...###",
-		"##.##.#..##",
-		"##.##.##.##",
-		"##.##.##.##",
-		"##.##.##.##",
-		"###########",
-		".#########.",
+		"..################..",
+		".##################.",
+		"####################",
+		"###...##############",
+		"###...##############",
+		"####################",
+		"###...##...####...##",
+		"###...##..######..##",
+		"###...##..##..##..##",
+		"###...##..##..##..##",
+		"###...##..##..##..##",
+		"###...##..##..##..##",
+		"###...##..##..##..##",
+		"###...##..##..##..##",
+		"####################",
+		".##################.",
+		"..################..",
 	],
 	x: [
-		"####.....##",
-		"##.##...##.",
-		".##.##.##..",
-		"..##.###...",
-		"...####....",
-		"...#####...",
-		"..###.##...",
-		".##.##.##..",
-		"##...##.##.",
-		"#.....####.",
+		"#######.........###.",
+		".##..###.......###..",
+		"..##..###.....###...",
+		"...##..###...###....",
+		"....##..###.###.....",
+		".....##..#####......",
+		"......##..###.......",
+		"......######........",
+		".....###..###.......",
+		"....###....###......",
+		"...###..##..###.....",
+		"..###....##..###....",
+		".###......##..###...",
+		"###........##..###..",
+		"##..........#######.",
 	],
 	kaggle: [
-		"##.......",
-		"##.......",
-		"##.......",
-		"##...###.",
-		"##..###..",
-		"##.###...",
-		"#####....",
-		"##.###...",
-		"##..###..",
-		"##...###.",
-		"##....###",
+		"####............",
+		"####............",
+		"####............",
+		"####............",
+		"####.......#####",
+		"####......#####.",
+		"####.....#####..",
+		"####....#####...",
+		"####...#####....",
+		"###########.....",
+		"##########......",
+		"####..#####.....",
+		"####...#####....",
+		"####....#####...",
+		"####.....#####..",
+		"####......#####.",
+		"####.......#####",
 	],
 	huggingface: [
-		"...#####...",
-		".#########.",
-		"###########",
-		"##.##.##.##",
-		"###########",
-		"##.#...#.##",
-		"#.##...##.#",
-		"##.#####.##",
-		"###.###.###",
-		".##.....##.",
+		"......##########......",
+		"....##############....",
+		"...################...",
+		"..##################..",
+		".####################.",
+		".####...######...####.",
+		".###.###.####.###.###.",
+		".####################.",
+		".###.############.###.",
+		".#####..........#####.",
+		".######.######.######.",
+		"..###..########..###..",
+		".#.#.#..######..#.#.#.",
+		"##.#.##.######.##.#.##",
+		"##.#.##..####..##.#.##",
+		"#######........#######",
+		".######........######.",
+		"..####..........####..",
 	],
 };
-
-/** Smooth 2x EPX upscale for 1-bit pixel icons so signpost symbols stay razor-sharp at 2x HD. */
-function smooth2x(rows: string[]): string[] {
-	const [h, w] = [rows.length, rows[0]?.length ?? 0];
-	const at = (r: number, c: number) =>
-		r >= 0 && r < h && c >= 0 && c < w && rows[r][c] === "#";
-	const out: boolean[][] = Array.from({ length: h * 2 }, () =>
-		Array(w * 2).fill(false),
-	);
-	for (let r = 0; r < h; r++) {
-		for (let c = 0; c < w; c++) {
-			const p = at(r, c);
-			const [u, d, l, rg] = [
-				at(r - 1, c),
-				at(r + 1, c),
-				at(r, c - 1),
-				at(r, c + 1),
-			];
-			const [ul, ur, dl, dr] = [
-				at(r - 1, c - 1),
-				at(r - 1, c + 1),
-				at(r + 1, c - 1),
-				at(r + 1, c + 1),
-			];
-			if (p) {
-				out[r * 2][c * 2] = !(!u && !l && rg && d && !ul);
-				out[r * 2][c * 2 + 1] = !(!u && !rg && l && d && !ur);
-				out[r * 2 + 1][c * 2] = !(!d && !l && rg && u && !dl);
-				out[r * 2 + 1][c * 2 + 1] = !(!d && !rg && l && u && !dr);
-			} else {
-				out[r * 2][c * 2] = u && l && (!d || !rg);
-				out[r * 2][c * 2 + 1] = u && rg && (!d || !l);
-				out[r * 2 + 1][c * 2] = d && l && (!u || !rg);
-				out[r * 2 + 1][c * 2 + 1] = d && rg && (!u || !l);
-			}
-		}
-	}
-	return out.map((row) => row.map((v) => (v ? "#" : ".")).join(""));
-}
 
 /** Snap semi-transparent SVG edge pixels so downsampled logos stay crisp pixel art. */
 function crispIcon(icon: HTMLImageElement, size = 28) {
@@ -151,7 +146,7 @@ function crispIcon(icon: HTMLImageElement, size = 28) {
 	return tile.canvas;
 }
 
-/** Paint each sign board once at 2x HD (posts stay planted on the ground so hovering only lifts the board). */
+/** Paint each sign board once at 2x HD with tactile wood-grain or riveted-steel textures that match the world. */
 function paintSigns(scene: Scene, art: Art): Sign[] {
 	return projects.map(({ id, name, studio }) => {
 		const { width, height } = signSize(name);
@@ -166,13 +161,66 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 			board.fillStyle = color;
 			board.fillRect(x, y, w, h);
 		};
-		const rim = studio ? "#0a0a0c" : "#4a2f22";
-		fill(2, 0, width - 4, BOARD_HEIGHT, rim);
+		const rim = studio ? "#141724" : "#2b1a16";
+		// Rounded outer ink silhouette
+		fill(3, 0, width - 6, BOARD_HEIGHT, rim);
 		fill(1, 1, width - 2, BOARD_HEIGHT - 2, rim);
-		fill(0, 2, width, BOARD_HEIGHT - 4, rim);
-		fill(2, 2, width - 4, BOARD_HEIGHT - 4, studio ? "#4b4f63" : "#c99a5e");
-		fill(4, 4, width - 8, BOARD_HEIGHT - 8, studio ? "#17171c" : "#f3deb0");
-		if (!studio) fill(4, BOARD_HEIGHT - 6, width - 8, 2, "#dcc08a");
+		fill(0, 3, width, BOARD_HEIGHT - 6, rim);
+
+		if (studio) {
+			// Industrial beveled dark-steel frame echoing the Left Automated factory & bots
+			fill(3, 2, width - 6, BOARD_HEIGHT - 4, "#4b5466");
+			fill(2, 3, width - 4, BOARD_HEIGHT - 6, "#4b5466");
+			fill(4, 2, width - 8, 2, "#78849b");
+			fill(3, BOARD_HEIGHT - 4, width - 6, 2, "#2b3142");
+			fill(width - 4, 4, 2, BOARD_HEIGHT - 8, "#2b3142");
+			// Brushed obsidian face plate
+			fill(5, 5, width - 10, BOARD_HEIGHT - 10, "#161922");
+			fill(5, 5, width - 10, 2, "#0e1017");
+			fill(6, 9, width - 12, 2, "#1e2230");
+			fill(6, BOARD_HEIGHT - 8, width - 12, 2, "#242938");
+			// Four brass corner rivets matching the studio robots
+			for (const [rx, ry] of [
+				[4, 4],
+				[width - 7, 4],
+				[4, BOARD_HEIGHT - 7],
+				[width - 7, BOARD_HEIGHT - 7],
+			] as const) {
+				fill(rx, ry, 3, 3, "#7d4d22");
+				fill(rx, ry, 2, 2, "#c78a47");
+				fill(rx, ry, 1, 1, "#edc182");
+			}
+		} else {
+			// Hand-crafted warm oak timber frame matching the wooden signpost & fences
+			fill(3, 2, width - 6, BOARD_HEIGHT - 4, "#9c6338");
+			fill(2, 3, width - 4, BOARD_HEIGHT - 6, "#9c6338");
+			fill(4, 2, width - 8, 2, "#c78d56");
+			fill(3, BOARD_HEIGHT - 4, width - 6, 2, "#5c351f");
+			fill(width - 4, 4, 2, BOARD_HEIGHT - 8, "#724528");
+			// Subtle wood grain notches on the outer frame
+			for (let gx = 16; gx < width - 18; gx += 22) {
+				fill(gx, 3, 8, 1, "#824e2b");
+				fill(gx + 6, BOARD_HEIGHT - 5, 9, 1, "#4a2918");
+			}
+			// Warm weathered birch/parchment plank inset with horizontal grain bands
+			fill(5, 5, width - 10, BOARD_HEIGHT - 10, "#eed6a6");
+			fill(5, 5, width - 10, 2, "#c9a570");
+			fill(5, 11, width - 10, 3, "#f4e1b8");
+			fill(5, 22, width - 10, 2, "#e3c58e");
+			fill(5, 31, width - 10, 2, "#e5c894");
+			fill(5, BOARD_HEIGHT - 7, width - 10, 2, "#d4b27c");
+			// Four tiny hammered iron corner nails
+			for (const [nx, ny] of [
+				[5, 5],
+				[width - 8, 5],
+				[5, BOARD_HEIGHT - 8],
+				[width - 8, BOARD_HEIGHT - 8],
+			] as const) {
+				fill(nx, ny, 3, 3, "#4a332a");
+				fill(nx, ny, 2, 2, "#755748");
+				fill(nx, ny, 1, 1, "#a68976");
+			}
+		}
 
 		if (id === "left") {
 			// 2x HD studio face icon
@@ -202,7 +250,11 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 		} else {
 			board.drawImage(crispIcon(art.icons[id], 28), 8, 7);
 		}
-		board.fillStyle = studio ? "#fffaea" : "#2a2440";
+		if (!studio) {
+			board.fillStyle = "#f9edd0";
+			drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 42, 14);
+		}
+		board.fillStyle = studio ? "#fffaea" : "#2b2038";
 		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 42, 13);
 		const [x, y] = scene.layout.signs[id];
 		return {
@@ -242,8 +294,7 @@ function paintPlanks(scene: Scene): PaintedPlank[] {
 	return profiles.map((profile, i) => {
 		const [x, y, tilt] = scene.layout.planks[i] ?? [0, 0, 0, 0];
 		const label = profile.name === "X" ? "" : profile.name;
-		const rawGlyph = PROFILE_GLYPHS[profile.icon] ?? [];
-		const glyph = rawGlyph.length ? smooth2x(rawGlyph) : [];
+		const glyph = PROFILE_GLYPHS[profile.icon] ?? [];
 		const glyphW = glyph[0]?.length ?? 0;
 		const glyphH = glyph.length;
 		const gap = label && glyphW ? 6 : 0;
@@ -853,36 +904,60 @@ export function createScenery(
 		const left = Math.round(x / 2 - width / 2);
 		const ground = Math.round(y / 2);
 		const posts = height - BOARD_HEIGHT;
-		const [rim, body, shine] = studio
-			? ["#0a0a0c", "#3a3e50", "#636980"]
-			: ["#2a1c1c", "#8a5a3a", "#b57a4a"];
-		// Symmetric posts stay planted in the ground while hovering nudges only the board up.
-		for (const post of [left + 14, left + width - 20]) {
-			brush.rect(post - 2, ground - posts - 4, 10, posts + 4, rim);
-			brush.rect(post, ground - posts - 4, 6, posts + 2, body);
+		const lift = lit(id) ? 4 : 0;
+		// Soft cast ground shadow matching the world's lighting direction
+		brush.faded(0.24, () =>
+			brush.ellipse(left + width / 2, ground + 2, width * 0.47, 4.5, "#141a3c"),
+		);
+		const [rim, body, shine, shade, overhang] = studio
+			? ["#141724", "#3d4457", "#6b758c", "#262b38", "#0c0e16"]
+			: ["#2b1a16", "#875231", "#b57948", "#5e3620", "#3a2117"];
+		// Symmetric grained/bolted posts stay planted in the ground while hovering nudges only the board up.
+		for (const post of [left + 15, left + width - 23]) {
+			brush.faded(0.32, () =>
+				brush.ellipse(post + 4, ground + 1, 8, 3, "#141a3c"),
+			);
+			brush.rect(post - 1, ground - posts - 4, 10, posts + 4, rim);
+			brush.rect(post, ground - posts - 4, 8, posts + 2, body);
 			brush.rect(post, ground - posts - 4, 2, posts + 2, shine);
-			const footing = terrain.groundAt(post + 2, ground);
-			if (footing === "grass") {
-				for (let blade = -6; blade < 8; blade += 2)
-					brush.rect(
-						post + 2 + blade,
-						ground - 2 - (blade & 2) - (blade === 0 ? 2 : 0),
-						2,
-						6,
-						blade % 4 ? "#4d8a3a" : "#6aa84a",
-					);
-			} else if (footing === "sand") {
-				brush.rect(post - 4, ground - 2, 14, 4, "#b58b54");
-				brush.rect(post - 2, ground - 2, 10, 2, "#d9b47a");
+			brush.rect(post + 6, ground - posts - 4, 2, posts + 2, shade);
+			// Board overhang cast shadow across top of post
+			brush.rect(post, ground - posts - 2 - lift, 8, 5, overhang);
+			if (studio) {
+				// Tiny brass collar rivets on steel posts
+				brush.rect(post + 2, ground - 6, 4, 2, "#262b38");
+				brush.rect(post + 3, ground - 6, 2, 1, "#c78a47");
 			} else {
-				brush.rect(post - 4, ground - 2, 14, 4, "#2a2426");
+				// Subtle wood grain notch on timber posts
+				brush.rect(post + 2, ground - 9, 4, 1, shade);
+				brush.rect(post + 3, ground - 5, 3, 1, shade);
+			}
+			const footing = terrain.groundAt(post + 4, ground);
+			if (footing === "grass") {
+				// Organic varied-height grass tuft cluster matching the painted terrain
+				const tufts = [
+					[-6, 4, "#36682c"],
+					[-4, 7, "#518c3b"],
+					[-2, 5, "#73ae4d"],
+					[1, 8, "#36682c"],
+					[3, 6, "#518c3b"],
+					[6, 7, "#73ae4d"],
+					[9, 5, "#36682c"],
+					[11, 4, "#518c3b"],
+				] as const;
+				for (const [dx, h, color] of tufts)
+					brush.rect(post + dx, ground + 1 - h, 2, h, color);
+			} else if (footing === "sand") {
+				brush.rect(post - 5, ground - 1, 18, 4, "#a87b46");
+				brush.rect(post - 3, ground - 2, 14, 3, "#cfa468");
+				brush.rect(post - 1, ground - 2, 10, 2, "#e6c68e");
+			} else {
+				brush.rect(post - 4, ground - 1, 16, 4, "#252028");
+				brush.rect(post - 2, ground - 2, 12, 2, "#463e4a");
+				brush.rect(post, ground - 2, 4, 1, "#6b6270");
 			}
 		}
-		brush.target.drawImage(
-			board,
-			left + brush.offset,
-			ground - height - (lit(id) ? 4 : 0),
-		);
+		brush.target.drawImage(board, left + brush.offset, ground - height - lift);
 	}
 
 	function drawPlanks() {
