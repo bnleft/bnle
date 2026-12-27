@@ -1,3 +1,4 @@
+import type { Art, SpriteName } from "./art";
 import { surface } from "./brush";
 import type { Light } from "./clock";
 import { isMoonUp, sunHeight } from "./depth";
@@ -11,38 +12,19 @@ type RGB = readonly [number, number, number];
 const SKY_PALETTE: Record<Light, readonly [top: RGB, mid: RGB, horizon: RGB]> =
 	{
 		day: [
-			[66, 152, 224],
-			[118, 194, 240],
-			[218, 242, 248],
+			[56, 146, 224],
+			[116, 194, 242],
+			[224, 246, 250],
 		],
 		sunset: [
-			[62, 68, 138],
-			[192, 108, 138],
-			[255, 194, 128],
+			[52, 56, 128],
+			[188, 98, 134],
+			[255, 196, 126],
 		],
 		night: [
-			[20, 26, 66],
-			[34, 46, 98],
-			[58, 76, 132],
-		],
-	};
-
-const CLOUD_PALETTE: Record<Light, readonly [hi: RGB, body: RGB, shade: RGB]> =
-	{
-		day: [
-			[255, 252, 240],
-			[242, 236, 222],
-			[194, 212, 232],
-		],
-		sunset: [
-			[255, 226, 178],
-			[244, 170, 146],
-			[152, 100, 138],
-		],
-		night: [
-			[128, 148, 196],
-			[84, 102, 154],
-			[48, 60, 104],
+			[16, 22, 58],
+			[28, 40, 88],
+			[52, 70, 124],
 		],
 	};
 
@@ -53,47 +35,175 @@ const blend3 = (a: RGB, b: RGB, t: number): RGB => [
 ];
 const toCss = ([r, g, b]: RGB) => `rgb(${r} ${g} ${b})`;
 
+const CLOUD_SPRITES: readonly SpriteName[] = [
+	"cloud_a",
+	"cloud_b",
+	"cloud_c",
+	"cloud_d",
+];
+const FAR_ISLANDS: readonly SpriteName[] = ["far_a", "far_b", "far_c"];
+
 type Cloud = {
+	kind: number;
 	x: number;
 	y: number;
-	puffs: readonly (readonly [dx: number, dy: number, rx: number, ry: number])[];
 	w: number;
 	h: number;
 	speed: number;
+	flip: boolean;
+	far?: boolean;
 };
 
-/** Procedural HD pixel-art sky, layered drifting clouds, stars, sun/moon beams, and interactive rain. */
-export function createSky(scene: Scene, omitSun = false) {
+/**
+ * Hand-painted pixel-art cloud sky with distant horizon cumulus banks, twinkling stars,
+ * stepped sun/moon rays, real-time sunset/night cloud palette grading, and interactive rain.
+ */
+export function createSky(scene: Scene, art: Art, omitSun = false) {
 	const { layout, depth, width, horizon, brush, terrain } = scene;
 	const radius = layout.sun.radius / 2;
 	const wideScene = layout.kind === "wide";
 
+	// Extract raw daytime cloud & distant horizon island sprites from the shared atlas and keep a fast tinted cache
+	const rawClouds = CLOUD_SPRITES.map((name) => {
+		const [sx, sy, sw, sh] = art.sprites[name];
+		const cut = surface(sw, sh);
+		cut.imageSmoothingEnabled = false;
+		cut.drawImage(art.atlas, sx, sy, sw, sh, 0, 0, sw, sh);
+		const tinted = surface(sw, sh);
+		tinted.drawImage(cut.canvas, 0, 0);
+		return { raw: cut.canvas, tinted, w: sw, h: sh };
+	});
+	const rawFarIslands = FAR_ISLANDS.map((name) => {
+		const [sx, sy, sw, sh] = art.sprites[name];
+		const cut = surface(sw, sh);
+		cut.imageSmoothingEnabled = false;
+		cut.drawImage(art.atlas, sx, sy, sw, sh, 0, 0, sw, sh);
+		const tinted = surface(sw, sh);
+		tinted.drawImage(cut.canvas, 0, 0);
+		return { raw: cut.canvas, tinted, w: sw, h: sh };
+	});
+	const farSpecs: readonly (readonly [number, number, number, boolean])[] =
+		wideScene
+			? [
+					[0, 120, 0.92, false],
+					[1, 1020, 0.92, false],
+					[2, 1860, 0.85, false],
+					[1, 2440, 0.82, true],
+				]
+			: [
+					[0, 26, 0.72, false],
+					[2, 540, 0.68, false],
+				];
+
+	let lastTintKey = "";
+	function refreshCloudTint() {
+		const { sunset, night } = scene.sky.mix;
+		const key = `${Math.round(sunset * 32)}:${Math.round(night * 32)}`;
+		if (key === lastTintKey) return;
+		lastTintKey = key;
+		for (const item of rawClouds) {
+			const ctx = item.tinted;
+			ctx.globalCompositeOperation = "source-over";
+			ctx.globalAlpha = 1;
+			ctx.clearRect(0, 0, item.w, item.h);
+			ctx.drawImage(item.raw, 0, 0);
+			if (sunset > 0.02) {
+				ctx.globalCompositeOperation = "source-atop";
+				const grad = ctx.createLinearGradient(0, 0, 0, item.h);
+				grad.addColorStop(
+					0,
+					`rgba(255, 204, 134, ${(sunset * 0.56).toFixed(2)})`,
+				);
+				grad.addColorStop(
+					0.55,
+					`rgba(232, 136, 132, ${(sunset * 0.52).toFixed(2)})`,
+				);
+				grad.addColorStop(
+					1,
+					`rgba(118, 68, 128, ${(sunset * 0.68).toFixed(2)})`,
+				);
+				ctx.fillStyle = grad;
+				ctx.fillRect(0, 0, item.w, item.h);
+			}
+			if (night > 0.02) {
+				ctx.globalCompositeOperation = "multiply";
+				ctx.globalAlpha = Math.min(1, night * 0.92);
+				const grad = ctx.createLinearGradient(0, 0, 0, item.h);
+				grad.addColorStop(0, "#6c80ba");
+				grad.addColorStop(1, "#2a386e");
+				ctx.fillStyle = grad;
+				ctx.fillRect(0, 0, item.w, item.h);
+				ctx.globalCompositeOperation = "destination-in";
+				ctx.globalAlpha = 1;
+				ctx.drawImage(item.raw, 0, 0);
+			}
+			ctx.globalCompositeOperation = "source-over";
+			ctx.globalAlpha = 1;
+		}
+		for (const item of rawFarIslands) {
+			const ctx = item.tinted;
+			ctx.globalCompositeOperation = "source-over";
+			ctx.globalAlpha = 1;
+			ctx.clearRect(0, 0, item.w, item.h);
+			ctx.drawImage(item.raw, 0, 0);
+			if (sunset > 0.02) {
+				ctx.globalCompositeOperation = "source-atop";
+				ctx.fillStyle = `rgba(176, 98, 124, ${(sunset * 0.55).toFixed(2)})`;
+				ctx.fillRect(0, 0, item.w, item.h);
+			}
+			if (night > 0.02) {
+				ctx.globalCompositeOperation = "source-atop";
+				ctx.fillStyle = `rgba(20, 32, 82, ${(night * 0.72).toFixed(2)})`;
+				ctx.fillRect(0, 0, item.w, item.h);
+			}
+			ctx.globalCompositeOperation = "source-over";
+			ctx.globalAlpha = 1;
+		}
+	}
+
 	const rng = seeded(wideScene ? 101 : 202);
-	const stars = Array.from({ length: wideScene ? 64 : 42 }, () => ({
+	const stars = Array.from({ length: wideScene ? 72 : 44 }, () => ({
 		x: rng() * width,
-		y: rng() * horizon * 0.68,
+		y: rng() * horizon * 0.72,
 		beat: rng() * 6,
 	}));
 
-	// Generate fluffy layered pixel-art clouds evenly across the sky
-	const cloudCount = wideScene ? 14 : 6;
-	const clouds: Cloud[] = Array.from({ length: cloudCount }, (_, i) => {
-		const baseX = ((i + 0.5) / cloudCount) * width + (rng() - 0.5) * 140;
-		const baseY = horizon * (0.18 + rng() * 0.56);
-		const big = 0.8 + rng() * 0.65;
-		const puffs: [number, number, number, number][] = [
-			[-52 * big, 10 * big, 34 * big, 18 * big],
-			[-18 * big, -6 * big, 44 * big, 26 * big],
-			[22 * big, -2 * big, 38 * big, 22 * big],
-			[56 * big, 12 * big, 30 * big, 16 * big],
-		];
+	// Distant low cumulus cloud banks resting softly along the sea horizon (drawn behind the sun)
+	const farCloudCount = wideScene ? 7 : 3;
+	const farClouds: Cloud[] = Array.from({ length: farCloudCount }, (_, i) => {
+		const kind = i % 2 === 0 ? 3 : 0; // cloud_d / cloud_a
+		const scale = wideScene ? 1.15 + (i % 3) * 0.18 : 0.78 + (i % 2) * 0.16;
+		const w = Math.round(rawClouds[kind].w * scale);
+		const h = Math.round(rawClouds[kind].h * scale);
 		return {
-			x: ((baseX % width) + width) % width,
-			y: baseY,
-			puffs,
-			w: Math.round(170 * big),
-			h: Math.round(70 * big),
-			speed: 3.2 + (i % 3) * 1.1,
+			kind,
+			x: ((i + 0.35) / farCloudCount) * width + (rng() - 0.5) * 90,
+			y: horizon - h * 0.88 + (i % 2) * 8,
+			w,
+			h,
+			speed: 1.2 + (i % 2) * 0.4,
+			flip: i % 2 === 1,
+			far: true,
+		};
+	});
+
+	// Drifting mid-sky painted cumulus clouds (interactive: tap to rain, 3x to rain bruhs!)
+	const cloudCount = wideScene ? 11 : 5;
+	const clouds: Cloud[] = Array.from({ length: cloudCount }, (_, i) => {
+		const kind = i % 4;
+		const scale = wideScene ? 0.72 + rng() * 0.44 : 0.58 + rng() * 0.32;
+		const w = Math.round(rawClouds[kind].w * scale);
+		const h = Math.round(rawClouds[kind].h * scale);
+		return {
+			kind,
+			x:
+				(((i + 0.4) / cloudCount) * width + (rng() - 0.5) * 140 + width) %
+				width,
+			y: horizon * (0.12 + rng() * 0.52),
+			w,
+			h,
+			speed: 2.8 + (i % 3) * 1.1,
+			flip: rng() > 0.5,
 		};
 	});
 
@@ -106,6 +216,7 @@ export function createSky(scene: Scene, omitSun = false) {
 
 	const skySlide = () => Math.round(scene.camera * layout.depth.slide * 1.25);
 	const sunSlide = () => Math.round(scene.camera * layout.depth.slide * 1.7);
+	const wrap = (x: number) => ((x % width) + width) % width;
 
 	function mixPalette(
 		table: Record<Light, readonly [RGB, RGB, RGB]>,
@@ -131,11 +242,11 @@ export function createSky(scene: Scene, omitSun = false) {
 		return [mixColor(0), mixColor(1), mixColor(2)];
 	}
 
-	/** Stepped pixel-art sky gradient bands (matches crisp pixel art better than smooth canvas gradients). */
+	/** Stepped pixel-art sky gradient bands. */
 	function drawBackdrop() {
 		const { target } = brush;
 		const [topC, midC, horC] = mixPalette(SKY_PALETTE);
-		const bands = 24;
+		const bands = 28;
 		const bandH = Math.ceil(horizon / bands);
 		for (let i = 0; i < bands; i++) {
 			const t = i / (bands - 1);
@@ -172,40 +283,34 @@ export function createSky(scene: Scene, omitSun = false) {
 		brush.offset = 0;
 	}
 
-	const wrap = (x: number) => ((x % width) + width) % width;
-
-	function drawClouds() {
-		const [hi, body, shade] = mixPalette(CLOUD_PALETTE);
-		const [hiCss, bodyCss, shadeCss] = [toCss(hi), toCss(body), toCss(shade)];
+	function drawCloudSet(list: readonly Cloud[], alpha: number) {
+		const { target } = brush;
 		const slide = skySlide();
-		brush.offset = 0;
-		for (const cloud of clouds) {
+		target.save();
+		target.beginPath();
+		target.rect(scene.left, 0, scene.right - scene.left, horizon);
+		target.clip();
+		target.imageSmoothingEnabled = false;
+		target.globalAlpha = alpha;
+		for (const cloud of list) {
+			const sprite = rawClouds[cloud.kind].tinted.canvas;
 			const cx = wrap(cloud.x + scene.time * cloud.speed) + slide;
 			for (const ox of [cx, cx - width, cx + width]) {
-				if (ox + cloud.w < scene.left || ox - cloud.w > scene.right) continue;
-				// Flat-bottom cozy cumulus silhouette: shade belly, main body, bright sunlit crown
-				for (const [dx, dy, rx, ry] of cloud.puffs)
-					brush.ellipse(
-						ox + dx,
-						cloud.y + dy + 5,
-						rx,
-						ry * 0.85,
-						shadeCss,
-						horizon,
-					);
-				for (const [dx, dy, rx, ry] of cloud.puffs)
-					brush.ellipse(ox + dx, cloud.y + dy, rx, ry, bodyCss, horizon);
-				for (const [dx, dy, rx, ry] of cloud.puffs)
-					brush.ellipse(
-						ox + dx - 3,
-						cloud.y + dy - 4,
-						rx * 0.78,
-						ry * 0.65,
-						hiCss,
-						horizon,
-					);
+				const dx = Math.round(ox - cloud.w / 2);
+				if (dx + cloud.w < scene.left || dx > scene.right) continue;
+				const dy = Math.round(cloud.y);
+				if (cloud.flip) {
+					target.save();
+					target.translate(dx + cloud.w, dy);
+					target.scale(-1, 1);
+					target.drawImage(sprite, 0, 0, cloud.w, cloud.h);
+					target.restore();
+				} else {
+					target.drawImage(sprite, dx, dy, cloud.w, cloud.h);
+				}
 			}
 		}
+		target.restore();
 	}
 
 	function drawMoonShadow(x: number, y: number) {
@@ -352,28 +457,60 @@ export function createSky(scene: Scene, omitSun = false) {
 			drawSnore(brush, scene.time, x + radius * 0.8, y - radius * 0.7, 1.8);
 	}
 
+	function drawFarIslands() {
+		const { target } = brush;
+		const slide = depth.shift(layout.horizon, scene.camera);
+		target.save();
+		target.beginPath();
+		target.rect(scene.left, 0, scene.right - scene.left, horizon);
+		target.clip();
+		target.imageSmoothingEnabled = false;
+		target.globalAlpha = 0.88;
+		for (const [idx, fx, scale, flip] of farSpecs) {
+			const item = rawFarIslands[idx];
+			const dw = Math.round(item.w * scale);
+			const dh = Math.round(item.h * scale);
+			const dx = Math.round(fx + slide);
+			if (dx + dw < scene.left || dx > scene.right) continue;
+			const dy = horizon - dh + 3;
+			if (flip) {
+				target.save();
+				target.translate(dx + dw, dy);
+				target.scale(-1, 1);
+				target.drawImage(item.tinted.canvas, 0, 0, dw, dh);
+				target.restore();
+			} else {
+				target.drawImage(item.tinted.canvas, dx, dy, dw, dh);
+			}
+		}
+		target.restore();
+	}
+
 	return {
 		sunSlide,
 
 		draw(seconds: number, idle: number, hurrying: boolean) {
+			refreshCloudTint();
 			drawBackdrop();
 			drawStars();
+			// Distant horizon cumulus bank sits softly behind the sun/moon for atmospheric depth
+			drawCloudSet(farClouds, 0.58);
 			if (!omitSun) drawSun(seconds, idle, hurrying);
-			drawClouds();
+			drawCloudSet(clouds, 0.96);
+			// Distant misty archipelago silhouettes sit cleanly right on the sea horizon!
+			drawFarIslands();
 		},
 
 		/** Poke the sky at a spot. A cloud rains, and enough poking makes it `"pour"`. */
 		poke(x: number, y: number): "cloud" | "pour" | "sky" {
 			const slide = skySlide();
 			let hit = false;
-			for (const cloud of clouds) {
+			for (const cloud of [...clouds, ...farClouds]) {
 				const cx = wrap(cloud.x + scene.time * cloud.speed) + slide;
 				for (const ox of [cx, cx - width, cx + width]) {
-					for (const [dx, dy, rx, ry] of cloud.puffs) {
-						const nx = (x - (ox + dx)) / (rx + 8);
-						const ny = (y - (cloud.y + dy)) / (ry + 8);
-						if (nx * nx + ny * ny <= 1) hit = true;
-					}
+					const dx = (x - ox) / (cloud.w * 0.48 + 8);
+					const dy = (y - (cloud.y + cloud.h * 0.55)) / (cloud.h * 0.48 + 8);
+					if (dx * dx + dy * dy <= 1) hit = true;
 				}
 			}
 			if (!hit) return "sky";

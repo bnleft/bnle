@@ -447,16 +447,27 @@ export function createScenery(
 		];
 		const radius = layout.windmill.radius * 0.86;
 		const reach = Math.ceil(radius);
+		// Subtle drop shadow cast by the spinning wheel onto the stone tower behind it
+		brush.faded(0.28, () =>
+			brush.ellipse(x + 4, y + 6, radius * 0.96, radius * 0.96, "#142038"),
+		);
 		const colorAt = (column: number, row: number) => {
 			const distance = Math.hypot(column, row);
 			if (column > reach || distance > radius) return "";
-			if (distance > radius - 3) return "#166534";
+			// Dark pixel outline + subtle top-left sunlit bevel vs bottom-right shade
+			if (distance > radius - 2.4) return "#163834";
+			if (distance < 6.5) return distance < 3.5 ? "#e9c48c" : "#6c4832";
+			const shade = (column * 0.5 + row * 0.85) / radius;
 			const turn =
 				(Math.atan2(row, column) - millAngle + (distance / radius) * 0.95) /
 				((Math.PI * 2) / 5);
 			const part = ((turn % 1) + 1) % 1;
-			if (part < 0.52) return part < 0.1 ? "#23ad79" : "#2ecf91";
-			return part > 0.9 ? "#cfe6d8" : "#f4fbf6";
+			if (part < 0.52) {
+				if (shade > 0.42) return "#1b8a62";
+				return part < 0.12 ? "#21a473" : shade < -0.35 ? "#54e0a8" : "#2ecf91";
+			}
+			if (shade > 0.42) return "#b7d3c6";
+			return part > 0.88 ? "#cfe6d8" : shade < -0.38 ? "#ffffff" : "#f0f9f3";
 		};
 		for (let row = -reach; row <= reach; row++) {
 			let start = -reach;
@@ -478,7 +489,7 @@ export function createScenery(
 			const [toX, toY] =
 				pointer.x > 0 ? [pointer.x - x - brush.offset, pointer.y - y] : [0, 20];
 			const distance = Math.hypot(toX, toY) || 1;
-			const pull = Math.min(1, distance / 120) * radius * 0.45;
+			const pull = Math.min(1, distance / 120) * radius * 0.42;
 			const blink = (time + 1.3) % 4.7;
 			const open =
 				scene.sky.mix.night > 0.75
@@ -486,21 +497,44 @@ export function createScenery(
 					: blink < 0.3
 						? Math.max(0.14, Math.abs(blink - 0.15) / 0.15)
 						: 1;
-			if (open < 0.2)
-				brush.rect(x - radius + 2, y, radius * 2 - 4, 2, "#2c47d7");
-			else brush.ellipse(x, y, radius, radius * open, "#2c47d7");
+			// Soft warm parchment shadow grounding each eye onto the curved open book page
+			brush.faded(0.24, () =>
+				brush.ellipse(x + 2, y + 3, radius + 1, radius * open + 1, "#5c4328"),
+			);
+			if (open < 0.2) {
+				brush.rect(x - radius + 2, y, radius * 2 - 4, 3, "#1b2868");
+				brush.rect(x - radius + 3, y + 1, radius * 2 - 6, 1, "#3354dc");
+			} else {
+				// Crisp pixel outline + shaded cerulean iris + sunlit upper sheen
+				brush.ellipse(x, y, radius + 1.5, radius * open + 1.5, "#182458");
+				brush.ellipse(x, y, radius, radius * open, "#2c4cd4");
+				brush.ellipse(
+					x - radius * 0.12,
+					y - radius * 0.18 * open,
+					radius * 0.78,
+					radius * 0.62 * open,
+					"#3d64eb",
+				);
+			}
 			if (open <= 0.6) continue;
 			const [pupilX, pupilY] = [
 				x + (toX / distance) * pull,
 				y + (toY / distance) * pull,
 			];
-			brush.ellipse(pupilX, pupilY, radius * 0.42, radius * 0.42, "#101a5e");
+			brush.ellipse(pupilX, pupilY, radius * 0.42, radius * 0.42, "#0d154a");
 			brush.rect(
-				pupilX - radius * 0.3,
-				pupilY - radius * 0.35,
+				pupilX - radius * 0.34,
+				pupilY - radius * 0.38,
+				5,
 				4,
-				4,
-				"#faf6ee",
+				"#fffdf5",
+			);
+			brush.rect(
+				pupilX + radius * 0.16,
+				pupilY + radius * 0.18,
+				2,
+				2,
+				"#a8c8ff",
 			);
 		}
 	}
@@ -989,24 +1023,44 @@ export function createScenery(
 		};
 	});
 
-	/** Everyone stands in the same real-time sunset/night light as the land. Then the lamps go on. */
+	/** Rich palette-graded sunset & moonlight lighting pass on the world, then warm lamps go on. */
 	function drawLight() {
 		const { night, sunset } = scene.sky.mix;
 		const { target } = brush;
-		target.globalCompositeOperation = "source-atop";
-		for (const [color, strength] of [
-			["#8e334e", sunset * 0.28],
-			["#131e58", night * 0.56],
-		] as const) {
-			if (strength <= 0.01) continue;
-			target.globalAlpha = strength;
-			target.fillStyle = color;
-			target.fillRect(
-				scene.left,
-				scene.top,
-				scene.right - scene.left,
-				scene.bottom - scene.top,
+		const w = scene.right - scene.left;
+		const h = scene.bottom - scene.top;
+		if (sunset > 0.01) {
+			// Split-tone golden hour: warm peach-amber horizon gradient + soft twilight plum shadows!
+			target.globalCompositeOperation = "source-atop";
+			const grad = target.createLinearGradient(
+				0,
+				scene.horizon,
+				0,
+				scene.height,
 			);
+			grad.addColorStop(0, `rgba(255, 166, 98, ${(sunset * 0.28).toFixed(2)})`);
+			grad.addColorStop(
+				0.5,
+				`rgba(176, 86, 108, ${(sunset * 0.3).toFixed(2)})`,
+			);
+			grad.addColorStop(1, `rgba(92, 42, 98, ${(sunset * 0.38).toFixed(2)})`);
+			target.fillStyle = grad;
+			target.fillRect(scene.left, scene.top, w, h);
+		}
+		if (night > 0.01) {
+			// Deep sapphire-indigo moonlight gradient: preserves crisp contrast & cool silver stone tops
+			target.globalCompositeOperation = "source-atop";
+			const grad = target.createLinearGradient(
+				0,
+				scene.horizon,
+				0,
+				scene.height,
+			);
+			grad.addColorStop(0, `rgba(28, 44, 108, ${(night * 0.56).toFixed(2)})`);
+			grad.addColorStop(0.55, `rgba(16, 28, 78, ${(night * 0.62).toFixed(2)})`);
+			grad.addColorStop(1, `rgba(10, 18, 56, ${(night * 0.68).toFixed(2)})`);
+			target.fillStyle = grad;
+			target.fillRect(scene.left, scene.top, w, h);
 		}
 		target.globalAlpha = 1;
 		target.globalCompositeOperation = "source-over";

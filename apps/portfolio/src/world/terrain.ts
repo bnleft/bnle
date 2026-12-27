@@ -1,5 +1,5 @@
 import type { ProjectId } from "@/data/links";
-import type { Art } from "./art";
+import type { Art, SpriteName } from "./art";
 import { type Brush, type Surface, surface } from "./brush";
 import type { Light } from "./clock";
 import type { Depth } from "./depth";
@@ -58,6 +58,7 @@ type Ripple = {
 	strength: number;
 };
 
+type TileBuf = { w: number; h: number; px: Uint32Array };
 type Window = { top: number; bottom: number; left: number; right: number };
 
 const MOST_CRUMBS = 2400;
@@ -66,6 +67,30 @@ const pack = (r: number, g: number, b: number, a = 255) =>
 	((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const css = (c: number) =>
 	`rgb(${c & 255} ${(c >> 8) & 255} ${(c >> 16) & 255})`;
+
+function lerpPack(a: number, b: number, t: number) {
+	const r = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+	const g = Math.round(
+		((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t,
+	);
+	const bl = Math.round(
+		((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t,
+	);
+	return pack(r, g, bl);
+}
+
+function shadePack(c: number, k: number, warm = 0) {
+	const r = Math.min(255, Math.max(0, Math.round((c & 255) * k + warm * 14)));
+	const g = Math.min(
+		255,
+		Math.max(0, Math.round(((c >> 8) & 255) * k + warm * 8)),
+	);
+	const b = Math.min(
+		255,
+		Math.max(0, Math.round(((c >> 16) & 255) * k - warm * 6)),
+	);
+	return pack(r, g, b);
+}
 
 /** Fast deterministic 2D hash in [0, 1). */
 function hash2(x: number, y: number) {
@@ -103,14 +128,14 @@ function ellipseSdf(x: number, y: number, [cx, cy, rx, ry]: Blob) {
 	return (d - 1) * Math.min(rx, ry);
 }
 
-/** Smooth-union SDF of an island's lobes with subtle organic coastline perturbation. */
+/** Smooth-union SDF of an island's lobes with multi-octave rocky coastline perturbation. */
 function islandSdf(island: Island, x: number, y: number) {
 	let d = Number.POSITIVE_INFINITY;
-	for (const blob of island.blobs) d = smin(d, ellipseSdf(x, y, blob), 26);
-	const wobble =
-		(noise2(x * 0.022, y * 0.022) - 0.5) * 16 +
-		(noise2(x * 0.065, y * 0.065) - 0.5) * 6;
-	return d + wobble;
+	for (const blob of island.blobs) d = smin(d, ellipseSdf(x, y, blob), 28);
+	// Multi-octave organic capes, coves, and headlands (eliminates smooth oval silhouettes)
+	const w1 = (noise2(x * 0.015 + 3.1, y * 0.016 + 1.7) - 0.5) * 24;
+	const w2 = (noise2(x * 0.045 + 7.4, y * 0.045 + 2.3) - 0.5) * 9;
+	return d + w1 + w2;
 }
 
 /** Distance from point (x, y) to segment a-b. */
@@ -128,37 +153,44 @@ function segmentDist(
 	return { dist: Math.hypot(x - (ax + dx * t), y - (ay + dy * t)), t };
 }
 
-/** Warm-palette pixel colors matching our 24 atlas sprites. */
+/** Extract a seamless hand-painted pixel-art tile swatch from the shared atlas. */
+function extractTile(art: Art, name: SpriteName): TileBuf {
+	const [sx, sy, sw, sh] = art.sprites[name];
+	const tmp = surface(sw, sh);
+	tmp.drawImage(art.atlas, sx, sy, sw, sh, 0, 0, sw, sh);
+	const img = tmp.getImageData(0, 0, sw, sh);
+	return { w: sw, h: sh, px: new Uint32Array(img.data.buffer) };
+}
+
+const sampleTile = (tile: TileBuf, x: number, y: number) =>
+	tile.px[
+		(((y % tile.h) + tile.h) % tile.h) * tile.w +
+			(((x % tile.w) + tile.w) % tile.w)
+	];
+
+/** Rich sunlit coastal palette matching our 52-sprite pixel-art atlas. */
 const C = {
-	outline: pack(28, 32, 50),
-	seaDeep: [40, 122, 184] as const,
-	seaMid: [54, 156, 204] as const,
-	seaShallow: [96, 200, 214] as const,
-	foamBright: pack(236, 251, 255),
-	foamMid: pack(162, 230, 240),
-	grassSun: pack(144, 206, 92),
-	grassHi: pack(112, 182, 76),
-	grassMid: pack(84, 152, 62),
-	grassShade: pack(60, 118, 50),
-	grassLip: pack(45, 92, 42),
-	cliffHi: pack(176, 138, 108),
-	cliffMid: pack(138, 102, 82),
-	cliffShade: pack(98, 70, 64),
-	cliffDark: pack(64, 46, 52),
-	sandHi: pack(246, 224, 166),
-	sandMid: pack(232, 202, 136),
-	sandWet: pack(202, 164, 104),
-	pathHi: pack(232, 198, 142),
-	pathMid: pack(210, 168, 112),
-	pathEdge: pack(172, 132, 84),
+	outline: pack(30, 38, 52),
+	grassEdge: pack(36, 68, 44),
+	seaHorizon: [24, 86, 152] as const,
+	seaDeep: [32, 114, 178] as const,
+	seaMid: [44, 148, 198] as const,
+	seaShallow: [78, 198, 206] as const,
+	seaLagoon: [112, 222, 218] as const,
+	foamBright: pack(238, 252, 255),
+	foamMid: pack(172, 234, 242),
+	cliffBack: pack(78, 56, 56),
+	cliffDark: pack(52, 38, 46),
 };
 
 export type Terrain = ReturnType<typeof createTerrain>;
 
 /**
- * Modular HD Pixel-Art Terrain & Y-Sorted Prop Manager.
- * Bakes the declarative island map once at startup, animates ocean shimmer & ripples,
- * and manages interactive digging/repair across ground and modular atlas props.
+ * Studio-Grade 2D Pixel-Art Game-Engine Terrain & Y-Sorted Prop Manager.
+ * Combines hand-painted seamless tile textures, sculpted 3D cliff wall stamps,
+ * shaded pixel-art bridges with automatic front-railing occlusion, atmospheric
+ * distant horizon islands, live shimmering sun/moon ocean reflections, and
+ * full pixel-level interactive digging & Jetpack Drone repair.
  */
 export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	const map = worldMaps[layout.kind];
@@ -166,6 +198,13 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	const height = layout.height / 2;
 	const horizon = layout.horizon / 2;
 	const groundSize = width * height;
+	const wideScene = layout.kind === "wide";
+
+	// Extract the 4 hand-painted seamless pixel-art terrain textures from the shared atlas
+	const texGrass = extractTile(art, "tex_grass");
+	const texHill = extractTile(art, "tex_hill");
+	const texSand = extractTile(art, "tex_sand");
+	const texRoad = extractTile(art, "tex_road");
 
 	const material = new Uint8Array(groundSize);
 	const groundSurface = surface(width, height);
@@ -174,16 +213,15 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	const groundBase = new Uint32Array(groundSize);
 	const missingGround = new Uint8Array(groundSize);
 
-	// ---- 1. Bake seamless HD pixel-art ocean, islands, sculpted cliffs, beaches, and roads
+	// ---- 1. Bake layered atmospheric ocean, coves, painted terrain surfaces & road trails
 
-	// Precompute per-island bounding boxes so rasterization only touches nearby pixels (~30 ms!).
 	const islandBounds = map.islands.map((island) => {
 		let [minX, minY, maxX, maxY] = [width, height, 0, 0];
 		for (const [cx, cy, rx, ry] of island.blobs) {
-			minX = Math.min(minX, cx - rx - 40);
-			maxX = Math.max(maxX, cx + rx + 40);
-			minY = Math.min(minY, cy - ry - 40);
-			maxY = Math.max(maxY, cy + ry + island.cliff + 45);
+			minX = Math.min(minX, cx - rx - 76);
+			maxX = Math.max(maxX, cx + rx + 76);
+			minY = Math.min(minY, cy - ry - 76);
+			maxY = Math.max(maxY, cy + ry + island.cliff + 76);
 		}
 		return {
 			island,
@@ -194,38 +232,48 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		};
 	});
 
-	// Fill ocean below horizon with Bayer-dithered azure-to-cerulean depth gradient
+	// 4-stop Bayer-dithered ocean depth gradient with subtle gentle horizontal swells
 	for (let y = horizon; y < height; y++) {
 		const t = (y - horizon) / Math.max(1, height - horizon);
 		const row = y * width;
 		for (let x = 0; x < width; x++) {
-			const wave = Math.sin(x * 0.015 + y * 0.08) * 0.04;
+			const swell =
+				Math.sin(x * 0.012 + y * 0.09) * 0.035 +
+				(noise2(x * 0.018, y * 0.06) - 0.5) * 0.05;
 			const mix = Math.max(
 				0,
-				Math.min(1, t * 0.85 + wave + (bayer(x, y) - 0.5) * 0.06),
+				Math.min(1, t + swell + (bayer(x, y) - 0.5) * 0.05),
 			);
-			const r = Math.round(C.seaDeep[0] + (C.seaMid[0] - C.seaDeep[0]) * mix);
-			const g = Math.round(C.seaDeep[1] + (C.seaMid[1] - C.seaDeep[1]) * mix);
-			const b = Math.round(C.seaDeep[2] + (C.seaMid[2] - C.seaDeep[2]) * mix);
+			const [fromC, toC, u] =
+				mix < 0.32
+					? [C.seaHorizon, C.seaDeep, mix / 0.32]
+					: [C.seaDeep, C.seaMid, (mix - 0.32) / 0.68];
+			const r = Math.round(fromC[0] + (toC[0] - fromC[0]) * u);
+			const g = Math.round(fromC[1] + (toC[1] - fromC[1]) * u);
+			const b = Math.round(fromC[2] + (toC[2] - fromC[2]) * u);
 			groundBase[row + x] = pack(r, g, b);
 			material[row + x] = WATER;
 		}
 	}
 
-	// Track shoreline foam spots for live animation
 	const foamSpots: { x: number; y: number; phase: number }[] = [];
+	const cliffRuns: {
+		island: Island;
+		minX: number;
+		maxX: number;
+		topRim: Int16Array;
+		topStart: Int16Array;
+	}[] = [];
 
-	// Paint each island back-to-front
+	// Paint each island's coastal lagoon, cliff backing, and hand-painted grass/sand top
 	for (const { island, minX, maxX, minY, maxY } of islandBounds) {
 		const { cliff, style, hills = [] } = island;
-		// For each column x, track bottom-most top-surface row so we can sculpt cliffs & seafoam below it
-		const topRim = new Int16Array(maxX - minX + 1).fill(-1);
-		const topStart = new Int16Array(maxX - minX + 1).fill(height);
-
-		// First pass: evaluate top surface mask
 		const bw = maxX - minX + 1;
 		const bh = maxY - minY + 1;
+		const topRim = new Int16Array(bw).fill(-1);
+		const topStart = new Int16Array(bw).fill(height);
 		const sdfGrid = new Float32Array(bw * bh);
+
 		for (let y = minY; y <= maxY; y++) {
 			const gy = (y - minY) * bw;
 			for (let x = minX; x <= maxX; x++) {
@@ -238,7 +286,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			}
 		}
 
-		// Coastal shallows + animated white seafoam halo around cliff base / beach edge
+		// Coastal turquoise lagoons, soft shallow shelves, and animated white seafoam arcs
 		for (let y = minY; y <= maxY; y++) {
 			const row = y * width;
 			for (let x = minX; x <= maxX; x++) {
@@ -246,20 +294,18 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				const baseRow = topRim[colIdx];
 				const dTop = sdfGrid[(y - minY) * bw + colIdx];
 				if (dTop <= 0) continue;
-				// Effective distance to the island's footprint (either top shoreline or cliff foot)
 				let distWater = dTop;
 				if (cliff > 0 && baseRow >= 0 && y > baseRow) {
-					const footY = baseRow + cliff;
 					if (style === "floating") {
-						// Floating sky-island casts an oval shadow on the turquoise sea below it!
+						// Floating sky-island casts an oval shadow on the sunlit ocean below
 						const [fcx, fcy, frx] = island.blobs[0];
 						const sd = Math.hypot(
-							(x - fcx) / (frx * 0.78),
-							(y - (fcy + cliff + 42)) / 24,
+							(x - fcx) / (frx * 0.8),
+							(y - (fcy + cliff + 58)) / 26,
 						);
 						if (sd < 1 && material[row + x] === WATER) {
 							const cur = groundBase[row + x];
-							const k = sd < 0.72 ? 0.68 : 0.82;
+							const k = sd < 0.68 ? 0.66 : 0.82;
 							groundBase[row + x] = pack(
 								Math.round((cur & 255) * k),
 								Math.round(((cur >> 8) & 255) * k),
@@ -268,95 +314,57 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 						}
 						continue;
 					}
+					const footY = baseRow + cliff;
 					if (y > footY) distWater = Math.min(distWater, y - footY);
 					else continue;
 				}
 				if (material[row + x] !== WATER) continue;
-				if (distWater < 34) {
-					const sh = 1 - distWater / 34;
+				if (distWater < 48) {
+					const sh = 1 - distWater / 48;
 					const dit = sh + (bayer(x, y) - 0.5) * 0.14;
-					if (distWater < 5.5 + Math.sin(x * 0.14) * 1.5) {
-						groundBase[row + x] = distWater < 2.8 ? C.foamBright : C.foamMid;
-						if ((x & 7) === 0 && distWater < 3.5)
+					const foamW = 5.2 + Math.sin(x * 0.11 + y * 0.07) * 1.8;
+					if (distWater < foamW) {
+						groundBase[row + x] = distWater < 2.6 ? C.foamBright : C.foamMid;
+						if ((x & 7) === 0 && distWater < 3.2)
 							foamSpots.push({ x, y, phase: hash2(x, y) * 6.28 });
-					} else if (dit > 0.35) {
+					} else if (dit > 0.25) {
 						const cur = groundBase[row + x];
-						const k = Math.min(0.75, sh * 0.9);
+						const shallowCol = dit > 0.68 ? C.seaLagoon : C.seaShallow;
+						const k = Math.min(0.82, sh * 0.96);
 						groundBase[row + x] = pack(
-							Math.round((cur & 255) * (1 - k) + C.seaShallow[0] * k),
-							Math.round(((cur >> 8) & 255) * (1 - k) + C.seaShallow[1] * k),
-							Math.round(((cur >> 16) & 255) * (1 - k) + C.seaShallow[2] * k),
+							Math.round((cur & 255) * (1 - k) + shallowCol[0] * k),
+							Math.round(((cur >> 8) & 255) * (1 - k) + shallowCol[1] * k),
+							Math.round(((cur >> 16) & 255) * (1 - k) + shallowCol[2] * k),
 						);
 					}
 				}
 			}
 		}
 
-		// Sculpted rock cliff face below southern rim
+		// Save cliff rim geometry so we can stamp real hand-painted 3D cliff chunks onto groundSurface
 		if (cliff > 0) {
-			for (let x = minX; x <= maxX; x++) {
-				const rim = topRim[x - minX];
-				if (rim < 0) continue;
-				const topS = topStart[x - minX];
-				const span = Math.max(1, rim - topS);
-				// Subtle tapered cliff height near left/right island tips
-				const edgeFade = Math.min(1, span / 32);
-				const colH = Math.round(
-					cliff *
-						(style === "floating"
-							? 0.5 + 0.5 * edgeFade
-							: 0.72 + 0.28 * edgeFade) *
-						(0.92 + noise2(x * 0.08, rim * 0.05) * 0.16),
-				);
-				if (colH < 4) continue;
-				const facet = Math.floor((x + (noise2(x * 0.06, 3.1) - 0.5) * 10) / 14);
-				const facetTone = hash2(facet, minY);
-				const drape = 4 + Math.round(noise2(x * 0.18, rim * 0.1) * 7);
-				for (let dy = 1; dy <= colH; dy++) {
-					const y = rim + dy;
-					if (y >= height) break;
-					// Floating island tapers inward toward a rocky spire underneath
-					if (style === "floating") {
-						const [fcx, , frx] = island.blobs[0];
-						const maxOff = frx * (1 - (dy / colH) ** 1.35) * 1.04;
-						if (Math.abs(x - fcx) > maxOff) continue;
+			cliffRuns.push({ island, minX, maxX, topRim, topStart });
+			// Paint subtle rocky backing shadow beneath rim so zero gaps ever appear between cliff stamps
+			if (style !== "floating") {
+				for (let x = minX; x <= maxX; x++) {
+					const rim = topRim[x - minX];
+					if (rim < 0) continue;
+					const span = Math.max(1, rim - topStart[x - minX]);
+					const colH = Math.round(
+						cliff * 0.84 * (0.76 + 0.24 * Math.min(1, span / 28)),
+					);
+					for (let dy = 1; dy <= colH; dy++) {
+						const y = rim + dy;
+						if (y >= height) break;
+						const i = y * width + x;
+						groundBase[i] = dy > colH - 4 ? C.cliffDark : C.cliffBack;
+						material[i] = SOLID;
 					}
-					const i = y * width + x;
-					const prog = dy / colH;
-					const atBottom = dy >= colH - 2;
-					const crack =
-						Math.abs(((x + Math.round(Math.sin(y * 0.12) * 2)) % 14) - 0) <= 0;
-					const strata =
-						(y + Math.round(noise2(x * 0.05, y * 0.05) * 5)) % 16 === 0;
-					if (atBottom) {
-						groundBase[i] = C.outline;
-					} else if (dy <= drape) {
-						// Draped overhanging emerald grass lip!
-						groundBase[i] =
-							dy === drape
-								? C.outline
-								: dy > drape - 2
-									? C.grassLip
-									: C.grassShade;
-					} else if (crack || strata) {
-						groundBase[i] = C.cliffDark;
-					} else {
-						const lit = facetTone - prog * 0.35 + (bayer(x, y) - 0.5) * 0.16;
-						groundBase[i] =
-							lit > 0.6
-								? C.cliffHi
-								: lit > 0.32
-									? C.cliffMid
-									: lit > 0.1
-										? C.cliffShade
-										: C.cliffDark;
-					}
-					material[i] = SOLID;
 				}
 			}
 		}
 
-		// Walkable island top surface (lush 4-tone dithered grass OR golden beach sand)
+		// Hand-painted pixel-art top surface (meadow grass OR golden beach sand)
 		for (let y = minY; y <= maxY; y++) {
 			const row = y * width;
 			const gy = (y - minY) * bw;
@@ -365,54 +373,61 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				if (d > 0) continue;
 				const i = row + x;
 				if (style === "beach") {
-					const shore = -d;
-					const dit = shore + (bayer(x, y) - 0.5) * 6;
-					groundBase[i] =
-						dit < 10 ? C.sandWet : dit < 28 ? C.sandMid : C.sandHi;
+					const wet = Math.max(0, 1 + d / 16);
+					const base = sampleTile(texSand, x, y);
+					groundBase[i] = wet > 0.05 ? shadePack(base, 1 - wet * 0.16) : base;
 					material[i] = SAND;
 					continue;
 				}
-				// Exact 2px dark-indigo outline on northern/side coastline (neighbor check avoids SDF saddle blotches)
 				const rim = topRim[x - minX];
 				const lx = x - minX;
 				const ly = y - minY;
-				const nearCoast =
+				const nearNorthCoast =
 					(ly >= 2 && sdfGrid[(ly - 2) * bw + lx] > 0) ||
 					(lx >= 2 && sdfGrid[ly * bw + lx - 2] > 0) ||
 					(lx + 2 < bw && sdfGrid[ly * bw + lx + 2] > 0);
-				if (nearCoast && y < rim - 2) {
-					groundBase[i] = C.outline;
+				if (nearNorthCoast && y < rim - 2) {
+					groundBase[i] = C.grassEdge;
 					material[i] = SOLID;
 					continue;
 				}
-				// Multi-tone sunlit meadow with elevated hill highlights + subtle Bayer dither
-				let elev = noise2(x * 0.025, y * 0.025) * 0.45 + 0.25;
+				// Blend hand-painted sunlit meadow grass & rich shaded highland grass organically
+				let hillWeight = 0;
 				for (const hill of hills) {
 					const hd = ellipseSdf(x, y, hill);
-					if (hd < 24) elev += Math.max(0, 1 - Math.max(0, hd) / 24) * 0.42;
+					if (hd < 28)
+						hillWeight = Math.max(
+							hillWeight,
+							Math.max(0, 1 - Math.max(0, hd) / 28),
+						);
 				}
-				const southShade = Math.max(0, 1 - Math.max(0, rim - y) / 14) * 0.25;
-				const val = elev - southShade + (bayer(x, y) - 0.5) * 0.14;
-				groundBase[i] =
-					val > 0.72
-						? C.grassSun
-						: val > 0.48
-							? C.grassHi
-							: val > 0.28
-								? C.grassMid
-								: C.grassShade;
+				const dapple = noise2(x * 0.014, y * 0.014);
+				const gLit = sampleTile(texGrass, x, y);
+				const gDeep = sampleTile(texHill, x, y);
+				// Hills get warm sunlit meadow grass; lower valleys mix richer emerald shade
+				const shadeMix = Math.max(
+					0,
+					Math.min(1, (1 - hillWeight) * 0.55 * (1 - dapple * 0.65)),
+				);
+				let col = lerpPack(gLit, gDeep, shadeMix);
+				// Subtle sunlit rim boost on elevated hilltops & gentle shading near southern cliff edge
+				if (hillWeight > 0.35)
+					col = shadePack(col, 1 + (hillWeight - 0.35) * 0.12, 0.25);
+				const nearSouth = Math.max(0, 1 - Math.max(0, rim - y) / 10);
+				if (nearSouth > 0) col = shadePack(col, 1 - nearSouth * 0.12);
+				groundBase[i] = col;
 				material[i] = GRASS;
 			}
 		}
 	}
 
-	// ---- 2. Paint organic winding sandy-dirt roads strictly onto walkable grass
+	// ---- 2. Paint worn cobblestone & dirt country roads strictly onto walkable grass
 
 	for (const road of map.roads) {
 		for (let s = 0; s < road.length - 1; s++) {
 			const [ax, ay, aw] = road[s];
 			const [bx, by, bw] = road[s + 1];
-			const pad = Math.max(aw, bw) + 8;
+			const pad = Math.max(aw, bw) + 10;
 			const minX = Math.max(0, Math.floor(Math.min(ax, bx) - pad));
 			const maxX = Math.min(width - 1, Math.ceil(Math.max(ax, bx) + pad));
 			const minY = Math.max(horizon, Math.floor(Math.min(ay, by) - pad));
@@ -423,53 +438,110 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					if (material[row + x] !== GRASS) continue;
 					const { dist, t } = segmentDist(x, y, ax, ay, bx, by);
 					const halfW = aw + (bw - aw) * t;
-					const edgeNoise = (noise2(x * 0.11, y * 0.11) - 0.5) * 5;
+					const edgeNoise = (noise2(x * 0.12, y * 0.12) - 0.5) * 7;
 					const dd = dist + edgeNoise;
 					if (dd > halfW) continue;
-					const ratio = dd / halfW + (bayer(x, y) - 0.5) * 0.16;
+					const roadCol = sampleTile(texRoad, x, y);
+					const edgeBlend = Math.max(0, (dd - halfW * 0.68) / (halfW * 0.32));
 					groundBase[row + x] =
-						ratio < 0.45 ? C.pathHi : ratio < 0.82 ? C.pathMid : C.pathEdge;
+						edgeBlend > 0.05
+							? lerpPack(roadCol, groundBase[row + x], edgeBlend * 0.65)
+							: roadCol;
 				}
 			}
 		}
 	}
 
-	// Scatter crisp pixel grass tufts & tiny wildflowers on grass meadows
-	for (let y = horizon + 6; y < height - 6; y += 9) {
-		for (let x = 6; x < width - 6; x += 11) {
-			const h = hash2(x, y);
-			const i = y * width + x;
-			if (material[i] !== GRASS) continue;
-			// Skip dirt roads (already painted warm tan)
-			const col = groundBase[i];
-			if ((col & 255) > ((col >> 8) & 255)) continue;
-			if (h > 0.88) {
-				// Crisp 3-blade grass tuft
-				groundBase[i] = C.grassLip;
-				groundBase[i - width] = C.grassShade;
-				groundBase[i + 2] = C.grassLip;
-				groundBase[i + 2 - width] = C.grassSun;
-				groundBase[i + 4] = C.grassShade;
-			} else if (h < 0.035) {
-				// Tiny 2x2 cozy wildflower
-				const petal =
-					h < 0.012
-						? pack(255, 250, 226)
-						: h < 0.024
-							? pack(250, 218, 94)
-							: pack(246, 152, 178);
-				groundBase[i] = petal;
-				groundBase[i + 1] = petal;
-				groundBase[i - width] = petal;
-			}
-		}
-	}
-
-	// Commit baked terrain pixels onto groundSurface
+	// Commit painted ocean + tiled terrain base onto groundSurface
 	groundColors.set(groundBase);
 	groundSurface.putImageData(groundImage, 0, 0);
 
-	// ---- 3. Paint soft contact shadows under modular props + build Y-sorted Thing list
+	// ---- 3. Stamp sculpted 3D hand-painted pixel-art cliff walls along every island rim!
+
+	const drawAtlas = (
+		ctx: Surface,
+		name: SpriteName,
+		dx: number,
+		dy: number,
+		dw: number,
+		dh: number,
+		flip = false,
+	) => {
+		const [sx, sy, sw, sh] = art.sprites[name];
+		ctx.save();
+		ctx.imageSmoothingEnabled = false;
+		if (flip) {
+			ctx.translate(dx + dw, dy);
+			ctx.scale(-1, 1);
+			ctx.drawImage(art.atlas, sx, sy, sw, sh, 0, 0, dw, dh);
+		} else {
+			ctx.drawImage(art.atlas, sx, sy, sw, sh, dx, dy, dw, dh);
+		}
+		ctx.restore();
+	};
+
+	for (const { island, minX, maxX, topRim } of cliffRuns) {
+		if (island.style === "floating") {
+			// Vine-draped floating-island spire underneath Bloxed sky-island!
+			const [fcx, fcy, frx] = island.blobs[0];
+			const [, , sw, sh] = art.sprites.float_root;
+			const dw = Math.round(frx * 2.22);
+			const dh = Math.round((dw / sw) * sh);
+			drawAtlas(
+				groundSurface,
+				"float_root",
+				Math.round(fcx - dw / 2),
+				Math.round(fcy - 2 - dh * 0.2),
+				dw,
+				dh,
+			);
+			continue;
+		}
+		// Find active horizontal span where this island has a rim
+		let startX = minX;
+		while (startX <= maxX && topRim[startX - minX] < 0) startX++;
+		let endX = maxX;
+		while (endX >= minX && topRim[endX - minX] < 0) endX--;
+		if (endX <= startX + 20) continue;
+
+		// Walk along the southern cliff rim stamping left corner, varied center bluffs, and right corner
+		const targetRockH = island.cliff;
+		// Each cliff chunk has ~30% grassy overhang crown + ~70% sculpted rock body
+		const targetH = Math.round(targetRockH / 0.68);
+		const span = endX - startX;
+		const step = Math.max(76, Math.min(118, Math.round(targetH * 0.72)));
+		const count = Math.max(2, Math.ceil(span / step));
+		for (let k = 0; k <= count; k++) {
+			const frac = k / count;
+			const cx = Math.round(startX + 22 + frac * Math.max(1, span - 44));
+			const rim = topRim[Math.max(0, Math.min(maxX - minX, cx - minX))];
+			if (rim < 0) continue;
+			const sprite: SpriteName =
+				k === 0
+					? "cliff_l"
+					: k === count
+						? "cliff_r"
+						: k % 2 === 0
+							? "cliff_m1"
+							: "cliff_m2";
+			const [, , sw, sh] = art.sprites[sprite];
+			const scale = targetH / sh;
+			const dw = Math.round(sw * scale);
+			const dh = Math.round(sh * scale);
+			const dy = Math.round(rim - dh * 0.26);
+			drawAtlas(
+				groundSurface,
+				sprite,
+				Math.round(cx - dw / 2),
+				dy,
+				dw,
+				dh,
+				sprite !== "cliff_l" && sprite !== "cliff_r" && k % 3 === 0,
+			);
+		}
+	}
+
+	// ---- 5. Hand-painted shaded Bridges (baked back-rail+deck + Y-sorted front handrail Thing!)
 
 	const things: Thing[] = [];
 	const pushThing = (
@@ -502,68 +574,57 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		});
 	};
 
-	// Modular Bridges: draw deck + back rail onto groundSurface, and push front rail as a Y-sorted Thing!
 	for (let bi = 0; bi < map.bridges.length; bi++) {
 		const bridge: Bridge = map.bridges[bi];
 		const [ax, ay] = bridge.from;
 		const [bx, by] = bridge.to;
-		const span = Math.hypot(bx - ax, by - ay);
-		const steps = Math.max(8, Math.round(span / 12));
-		const sag = bridge.sag ?? 0;
-		const half = bridge.deckHalf;
-		const at = (t: number) => ({
-			x: ax + (bx - ax) * t,
-			y: ay + (by - ay) * t + Math.sin(t * Math.PI) * sag,
-		});
-
-		// Back railing + wooden deck planks on groundSurface
-		const g = groundSurface;
-		// Back posts & rail
-		const postCount = bridge.kind === "rope" ? 2 : 5;
-		const postPts = Array.from({ length: postCount }, (_, i) =>
-			at(i / (postCount - 1)),
+		const dx = bx - ax;
+		const dy = by - ay;
+		const span = Math.hypot(dx, dy);
+		const angle = Math.atan2(dy, dx);
+		const midX = (ax + bx) / 2;
+		const midY = (ay + by) / 2;
+		const spriteName: SpriteName =
+			bridge.kind === "rope" ? "bridge_rope" : "bridge_wood";
+		const [sx, sy, sw, sh] = art.sprites[spriteName];
+		const dw = Math.round(span + 44);
+		const dh = Math.round(
+			bridge.kind === "rope"
+				? Math.max(bridge.deckHalf * 3.2, (dw / sw) * sh * 0.8)
+				: Math.max(bridge.deckHalf * 3.8, (dw / sw) * sh * 0.92),
 		);
-		for (const p of postPts) {
-			const px = Math.round(p.x);
-			const py = Math.round(p.y - half);
-			g.fillStyle = "#1c2032";
-			g.fillRect(px - 6, py - 30, 12, 34);
-			g.fillStyle = "#8a5634";
-			g.fillRect(px - 4, py - 28, 8, 30);
-			g.fillStyle = "#b87b4a";
-			g.fillRect(px - 4, py - 28, 3, 28);
-		}
-		// Back rail/rope connecting back posts
-		for (let i = 0; i <= steps * 4; i++) {
-			const t = i / (steps * 4);
-			const p = at(t);
-			const drop = bridge.kind === "rope" ? Math.sin(t * Math.PI) * 10 : 0;
-			g.fillStyle = "#1c2032";
-			g.fillRect(
-				Math.round(p.x) - 1,
-				Math.round(p.y - half - 22 + drop) - 2,
-				3,
-				7,
-			);
-			g.fillStyle = bridge.kind === "rope" ? "#d6b482" : "#b87b4a";
-			g.fillRect(Math.round(p.x) - 1, Math.round(p.y - half - 22 + drop), 3, 3);
-		}
-		// Bridge deck planks
-		for (let i = 0; i <= steps; i++) {
-			const t = i / steps;
-			const p = at(t);
-			const px = Math.round(p.x);
-			const py = Math.round(p.y);
-			g.fillStyle = "#1c2032";
-			g.fillRect(px - 7, py - half - 2, 14, half * 2 + 6);
-			g.fillStyle = i % 2 ? "#b57845" : "#c78952";
-			g.fillRect(px - 5, py - half, 10, half * 2);
-			g.fillStyle = "#dba066";
-			g.fillRect(px - 5, py - half, 10, 3);
-			g.fillStyle = "#7a492a";
-			g.fillRect(px - 5, py + half - 4, 10, 6);
-			// Mark bridge deck walkable SOLID so characters don't splash into water
-			for (let ry = py - half; ry <= py + half; ry++) {
+		// Split bridge sprite cleanly at the walkway deck line so characters walk behind the front railing!
+		const splitRatio = bridge.kind === "rope" ? 0.56 : 0.58;
+		const splitSrcY = Math.round(sh * splitRatio);
+		const splitDstY = Math.round(dh * splitRatio);
+
+		// Cast soft water shadow under bridge + draw back handrail & plank deck onto groundSurface
+		groundSurface.save();
+		groundSurface.translate(midX, midY);
+		groundSurface.rotate(angle);
+		groundSurface.fillStyle = "rgba(18, 28, 56, 0.28)";
+		groundSurface.fillRect(-dw / 2 + 12, -dh * 0.1, dw - 24, dh * 0.58);
+		groundSurface.imageSmoothingEnabled = false;
+		groundSurface.drawImage(
+			art.atlas,
+			sx,
+			sy,
+			sw,
+			splitSrcY,
+			-dw / 2,
+			-dh / 2,
+			dw,
+			splitDstY,
+		);
+		groundSurface.restore();
+
+		// Mark walkable bridge deck SOLID so characters & taps treat it as solid wood, not water
+		const deckSteps = Math.max(12, Math.round(span / 4));
+		for (let i = 0; i <= deckSteps; i++) {
+			const t = i / deckSteps;
+			const px = Math.round(ax + dx * t);
+			const py = Math.round(ay + dy * t);
+			for (let ry = py - bridge.deckHalf; ry <= py + bridge.deckHalf; ry++) {
 				if (ry < horizon || ry >= height) continue;
 				for (let rx = px - 6; rx <= px + 6; rx++) {
 					if (rx >= 0 && rx < width) material[ry * width + rx] = SOLID;
@@ -571,55 +632,37 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			}
 		}
 
-		// Front railing & front posts as an independent Y-sorted foreground Thing!
-		const minX = Math.max(0, Math.floor(Math.min(ax, bx) - 18));
-		const maxX = Math.min(width - 1, Math.ceil(Math.max(ax, bx) + 18));
-		const minY = Math.max(0, Math.floor(Math.min(ay, by) - 28));
-		const maxY = Math.min(
-			height - 1,
-			Math.ceil(Math.max(ay, by) + sag + half + 22),
-		);
+		// Render front shaded handrail into an independent Y-sorted foreground Thing!
+		const pad = Math.ceil(Math.hypot(dw, dh) / 2) + 8;
+		const minX = Math.max(0, Math.floor(midX - pad));
+		const maxX = Math.min(width - 1, Math.ceil(midX + pad));
+		const minY = Math.max(0, Math.floor(midY - pad));
+		const maxY = Math.min(height - 1, Math.ceil(midY + pad));
 		const fw = maxX - minX + 1;
 		const fh = maxY - minY + 1;
-		const frontFoot = (Math.max(ay, by) + sag + half + 6) * 2;
+		const frontFoot = (Math.max(ay, by) + bridge.deckHalf + 8) * 2;
 		pushThing(`bridgeRail_${bi}`, minX, minY, fw, fh, frontFoot, (ctx) => {
-			// Front handrail / sagging braided rope
-			for (let i = 0; i <= steps * 4; i++) {
-				const t = i / (steps * 4);
-				const p = at(t);
-				const drop = bridge.kind === "rope" ? Math.sin(t * Math.PI) * 12 : 0;
-				const rx = Math.round(p.x - minX);
-				const ry = Math.round(p.y + half - 22 + drop - minY);
-				ctx.fillStyle = "#1c2032";
-				ctx.fillRect(rx - 1, ry - 2, 3, 7);
-				ctx.fillStyle = bridge.kind === "rope" ? "#dfc08c" : "#c78952";
-				ctx.fillRect(rx - 1, ry, 3, 3);
-				if (bridge.kind === "wood") {
-					// Lower wooden curb beam
-					const cy = Math.round(p.y + half - 2 - minY);
-					ctx.fillStyle = "#1c2032";
-					ctx.fillRect(rx - 1, cy - 2, 3, 7);
-					ctx.fillStyle = "#8a5634";
-					ctx.fillRect(rx - 1, cy, 3, 4);
-				}
-			}
-			// Front wooden posts
-			for (const p of postPts) {
-				const px = Math.round(p.x - minX);
-				const py = Math.round(p.y + half - minY);
-				ctx.fillStyle = "#1c2032";
-				ctx.fillRect(px - 6, py - 28, 12, 36);
-				ctx.fillStyle = "#915b36";
-				ctx.fillRect(px - 4, py - 26, 8, 32);
-				ctx.fillStyle = "#c78b54";
-				ctx.fillRect(px - 4, py - 26, 3, 30);
-				ctx.fillStyle = "#e6b37a";
-				ctx.fillRect(px - 4, py - 26, 8, 3);
-			}
+			ctx.save();
+			ctx.translate(midX - minX, midY - minY);
+			ctx.rotate(angle);
+			ctx.imageSmoothingEnabled = false;
+			ctx.drawImage(
+				art.atlas,
+				sx,
+				sy + splitSrcY,
+				sw,
+				sh - splitSrcY,
+				-dw / 2,
+				-dh / 2 + splitDstY,
+				dw,
+				dh - splitDstY,
+			);
+			ctx.restore();
 		});
 	}
 
-	// Sync groundBase & groundColors after bridges + soft contact shadows under props
+	// ---- 6. Paint soft contact shadows under modular props + build Y-sorted Thing list
+
 	for (const prop of map.props) {
 		const [sx, sy, sw, sh, sfoot] = art.sprites[prop.sprite];
 		const scale = prop.scale ?? 1;
@@ -630,16 +673,23 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		const left = Math.round(prop.x - dw / 2);
 		const top = Math.round(prop.y - dfoot);
 
-		// Soft contact shadow directly on the baked ground so props feel grounded
-		if (prop.sprite !== "boat" && prop.sprite !== "dock") {
+		if (
+			prop.sprite !== "boat" &&
+			prop.sprite !== "dock" &&
+			prop.sprite !== "sea_rock_a" &&
+			prop.sprite !== "sea_rock_b" &&
+			prop.sprite !== "sea_rock_c" &&
+			prop.sprite !== "flowers" &&
+			prop.sprite !== "firepit"
+		) {
 			groundSurface.save();
-			groundSurface.fillStyle = "rgba(20, 26, 60, 0.22)";
+			groundSurface.fillStyle = "rgba(20, 26, 56, 0.22)";
 			groundSurface.beginPath();
 			groundSurface.ellipse(
 				prop.x,
-				prop.y + 4,
-				dw * 0.42,
-				Math.max(6, Math.min(20, dh * 0.08)),
+				prop.y + 3,
+				dw * 0.4,
+				Math.max(5, Math.min(18, dh * 0.08)),
 				0,
 				0,
 				Math.PI * 2,
@@ -666,10 +716,22 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			prop.landmark,
 		);
 	}
-	// Refresh groundBase after bridge + contact-shadow painting
+
+	// Sync groundBase & material with stamped cliffs, bridges, and shadows
 	const bakedFinal = groundSurface.getImageData(0, 0, width, height);
-	groundColors.set(new Uint32Array(bakedFinal.data.buffer));
-	groundBase.set(groundColors);
+	const bakedU32 = new Uint32Array(bakedFinal.data.buffer);
+	// Any sea pixel painted over by cliff stamps or floating root becomes SOLID so water ripples stop cleanly at cliffs!
+	for (let i = horizon * width; i < groundSize; i++) {
+		if (material[i] === WATER && bakedU32[i] !== groundBase[i]) {
+			const c = bakedU32[i];
+			const r = c & 255;
+			const b = (c >> 16) & 255;
+			// Horizon islands stay non-walkable distant backdrop; warm rock/wood/green cliffs are SOLID
+			if (i > (horizon + 48) * width && r + 14 >= b) material[i] = SOLID;
+		}
+	}
+	groundColors.set(bakedU32);
+	groundBase.set(bakedU32);
 	things.sort((a, b) => a.foot - b.foot);
 
 	// Collect water & grass lists for fast random splash / firefly lookup
@@ -684,7 +746,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	}
 	const grass = Int32Array.from(grassSample);
 
-	// ---- 4. Fast live water shimmer, interactive ripples & digging/repair
+	// ---- 7. Live atmospheric water shimmer, sun/moon reflection column, ripples & digging
 
 	const ripples: Ripple[] = [];
 	const crumbs: Crumb[] = [];
@@ -718,90 +780,121 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		return undefined;
 	}
 
-	function ripple(x: number, y: number, push: number, radius = 6) {
+	function ripple(x: number, y: number, strength = 1, radius = 3) {
 		if (!isWater(x, y)) return;
-		if (ripples.length > 48) ripples.shift();
+		if (ripples.length > 26) ripples.shift();
 		ripples.push({
 			x,
 			y,
-			radius: Math.max(2, radius * 0.6),
-			maxRadius: Math.max(18, radius * 5 + push * 5),
-			strength: Math.min(8, Math.abs(push) * 1.4 + 1.5),
+			radius: Math.max(4, radius * 2),
+			maxRadius: Math.min(84, 24 + strength * 14 + radius * 2),
+			strength: Math.min(6, strength),
 		});
 	}
 
 	function flow(
-		secondsOrTime: number,
-		window: Window,
-		_pointer: { x: number; y: number; over: boolean },
-		_camera: number,
+		_time: number,
+		_win: Window,
+		pointer: { x: number; y: number; over: boolean },
+		camera: number,
 	) {
-		// Advance active ripples smoothly (decay out-of-sight ripples cleanly too)
+		if (pointer.over && pointer.y > horizon) {
+			const px = pointer.x - depth.shift(pointer.y * 2, camera);
+			if (isWater(px, pointer.y) && Math.random() < 0.08)
+				ripple(px, pointer.y, 0.55, 2);
+		}
 		for (let i = ripples.length - 1; i >= 0; i--) {
 			const rp = ripples[i];
-			rp.radius += 1.4;
-			rp.strength *= 0.94;
-			const outOfView =
-				rp.x < window.left - 20 ||
-				rp.x > window.right + 20 ||
-				rp.y < window.top - 20 ||
-				rp.y > window.bottom + 20;
-			if (outOfView) rp.strength *= 0.85;
-			if (rp.radius >= rp.maxRadius || rp.strength < 0.12) ripples.splice(i, 1);
+			rp.radius += 1.45;
+			rp.strength *= 0.945;
+			if (rp.radius >= rp.maxRadius || rp.strength < 0.08) ripples.splice(i, 1);
 		}
-		void secondsOrTime;
 	}
 
-	/** Draw crisp animated ocean shimmer, bobbing shoreline foam, and interactive pixel ripples. */
 	function drawWaterEffects(
 		target: Surface,
 		time: number,
 		{ top, bottom, left, right }: Window,
 		camera: number,
 	) {
-		const night = currentMix.night;
-		const sunset = currentMix.sunset;
-		const glint =
+		const { night, sunset } = currentMix;
+		const startRow = Math.max(horizon + 4, top);
+
+		// 1. Shimmering Sun / Moon specular reflection column dancing across the ocean!
+		const sunColX = layout.sun.x / 2 + depth.shift(layout.horizon, camera);
+		const reflColor =
 			night > 0.5
-				? "rgba(180, 212, 255, 0.36)"
-				: sunset > 0.4
-					? "rgba(255, 216, 152, 0.45)"
-					: "rgba(232, 252, 255, 0.42)";
-		// Gentle horizontal pixel ocean sparkles
-		target.fillStyle = glint;
-		const startRow = Math.max(horizon + 8, top);
-		for (let y = Math.ceil(startRow / 26) * 26; y < bottom; y += 26) {
+				? "rgba(202, 224, 255, 0.44)"
+				: sunset > 0.35
+					? "rgba(255, 212, 136, 0.58)"
+					: "rgba(255, 250, 216, 0.42)";
+		target.fillStyle = reflColor;
+		const reflMaxY = Math.min(bottom, horizon + (wideScene ? 240 : 280));
+		for (let y = Math.ceil(startRow / 7) * 7; y < reflMaxY; y += 7) {
+			const prog = (y - horizon) / Math.max(1, reflMaxY - horizon);
+			const halfSpread = 22 + prog * (wideScene ? 120 : 88);
 			const slide = depth.shift(y * 2, camera);
-			for (let x = Math.floor(left / 56) * 56; x < right; x += 56) {
+			for (let k = -2; k <= 2; k++) {
+				const wave = Math.sin(time * 2.1 + y * 0.14 + k * 2.1);
+				if (wave < -0.15) continue;
+				const cx = Math.round(
+					sunColX +
+						k * (halfSpread * 0.38) +
+						Math.sin(time * 1.5 + y * 0.08 + k) * 10,
+				);
+				const mapX = cx - slide;
+				if (
+					mapX < 4 ||
+					mapX >= width - 20 ||
+					material[y * width + mapX] !== WATER
+				)
+					continue;
+				const len = Math.round((1 - prog * 0.45) * (10 + (wave + 0.15) * 18));
+				target.fillRect(cx - (len >> 1), y, len, 2);
+			}
+		}
+
+		// 2. Soft horizontal pixel ocean wave glints
+		target.fillStyle =
+			night > 0.5
+				? "rgba(164, 202, 248, 0.28)"
+				: sunset > 0.4
+					? "rgba(255, 206, 148, 0.34)"
+					: "rgba(222, 248, 255, 0.34)";
+		for (let y = Math.ceil((startRow + 4) / 28) * 28; y < bottom; y += 28) {
+			const slide = depth.shift(y * 2, camera);
+			for (let x = Math.floor(left / 68) * 68; x < right; x += 68) {
 				const h = hash2(x, y);
 				const px = Math.round(
-					x + h * 36 + Math.sin(time * 1.4 + y * 0.05 + h * 6) * 8,
+					x + h * 42 + Math.sin(time * 1.3 + y * 0.05 + h * 6) * 8,
 				);
-				if (px < 4 || px >= width - 14 || material[y * width + px] !== WATER)
+				if (px < 4 || px >= width - 16 || material[y * width + px] !== WATER)
 					continue;
-				const shimmer = Math.sin(time * 2.2 + h * 18);
-				if (shimmer < 0.15) continue;
+				const shimmer = Math.sin(time * 2.0 + h * 18);
+				if (shimmer < 0.25) continue;
 				const len = Math.round(6 + shimmer * 12);
 				target.fillRect(px + slide, y, len, 2);
 			}
 		}
-		// Bobbing white shoreline foam flecks
+
+		// 3. Bobbing white coastal shoreline seafoam arcs
 		target.fillStyle =
-			night > 0.5 ? "rgba(170, 206, 255, 0.55)" : "rgba(240, 252, 255, 0.72)";
+			night > 0.5 ? "rgba(176, 212, 255, 0.5)" : "rgba(242, 253, 255, 0.72)";
 		for (let i = 0; i < foamSpots.length; i++) {
 			const f = foamSpots[i];
 			if (f.y < top || f.y >= bottom || f.x < left || f.x >= right) continue;
-			const bob = Math.sin(time * 2.4 + f.phase);
+			const bob = Math.sin(time * 2.3 + f.phase);
 			if (bob < 0) continue;
 			const slide = depth.shift(f.y * 2, camera);
 			target.fillRect(
 				f.x + slide - 3,
-				Math.round(f.y + bob * 1.6),
+				Math.round(f.y + bob * 1.5),
 				6 + Math.round(bob * 4),
 				2,
 			);
 		}
-		// Expanding crisp pixel ripple rings
+
+		// 4. Expanding crisp pixel water ripple rings
 		for (const rp of ripples) {
 			if (rp.y < top - 40 || rp.y > bottom + 40) continue;
 			const slide = depth.shift(rp.y * 2, camera);
@@ -872,80 +965,58 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					column >= width - 2 ||
 					row < 2 ||
 					row >= height - 2 ||
-					crumbs.length > MOST_CRUMBS
+					i * i + j * j > radius * radius * (0.72 + Math.random() * 0.48)
 				)
 					continue;
-				if (i * i + j * j > radius * radius * random(0.55, 1.05)) continue;
 				const { index, thing } = under(column, row, camera);
+				let col = 0;
+				let homeX = column;
+				let homeY = row;
+				let foot = row * 2;
 				if (thing) {
 					if (thing.colors[index] >>> 24 === 0) continue;
-					const col = thing.original[index];
-					// Clear a 2x2 pixel block on the prop sprite
+					col = thing.original[index];
 					const lx = index % thing.width;
 					const ly = Math.floor(index / thing.width);
 					for (let dy = 0; dy < 2 && ly + dy < thing.height; dy++) {
-						for (let dx = 0; dx < 2 && lx + dx < thing.width; dx++) {
+						for (let dx = 0; dx < 2 && lx + dx < thing.width; dx++)
 							thing.colors[(ly + dy) * thing.width + (lx + dx)] = 0;
-						}
 					}
 					thing.changed = true;
-					loose++;
-					crumbs.push({
-						thing,
-						pixelIndex: index,
-						homeX: column - depth.shift(thing.foot, camera),
-						homeY: row,
-						foot: thing.foot,
-						x: column,
-						y: row,
-						speedX: i * 4 + random(-46, 46),
-						speedY: -random(55, 170),
-						floor: Math.min(
-							height - 2,
-							Math.max(row + 4, thing.foot / 2 + random(0, 18)),
-						),
-						state: "flying",
-						progress: 0,
-						fromX: 0,
-						fromY: 0,
-						color: css(col),
-					});
-					continue;
-				}
-				if (
-					missingGround[index] ||
-					material[index] === AIR ||
-					material[index] === WATER
-				)
-					continue;
-				const col = groundBase[index];
-				const hole = holeColor(col, material[index] === GRASS);
-				for (let dy = 0; dy < 2; dy++) {
-					for (let dx = 0; dx < 2; dx++) {
-						const gi = index + dy * width + dx;
-						if (
-							gi < groundSize &&
-							material[gi] !== WATER &&
-							material[gi] !== AIR
-						) {
-							missingGround[gi] = 1;
-							groundColors[gi] = hole;
+					homeX = thing.x + lx;
+					homeY = thing.y + ly;
+					foot = thing.foot;
+				} else {
+					const m = material[index];
+					if (m === AIR || m === WATER || missingGround[index]) continue;
+					col = groundBase[index];
+					const dark = holeColor(col, m === GRASS);
+					for (let dy = 0; dy < 2; dy++) {
+						for (let dx = 0; dx < 2; dx++) {
+							const gi = index + dy * width + dx;
+							if (gi < groundSize && material[gi] >= GRASS) {
+								missingGround[gi] = 1;
+								groundColors[gi] = dark;
+							}
 						}
 					}
+					groundDirty = true;
+					homeX = index % width;
+					homeY = Math.floor(index / width);
 				}
-				groundDirty = true;
 				loose++;
+				if (crumbs.length >= MOST_CRUMBS) continue;
 				crumbs.push({
-					thing: undefined,
+					thing,
 					pixelIndex: index,
-					homeX: column - depth.shift(row * 2, camera),
-					homeY: row,
-					foot: row * 2,
+					homeX,
+					homeY,
+					foot,
 					x: column,
 					y: row,
-					speedX: i * 4 + random(-46, 46),
-					speedY: -random(55, 170),
-					floor: Math.min(height - 2, row + random(6, 36)),
+					speedX: i * 2.4 + random(-45, 45),
+					speedY: random(-140, -45),
+					floor: Math.min(height - 3, row + radius + random(6, 26)),
 					state: "flying",
 					progress: 0,
 					fromX: 0,
@@ -1153,8 +1224,15 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		crater: () => crater,
 		quiet: () => quiet,
 		count: () => ({
-			missing: crumbs.length + missingGround.reduce((sum, v) => sum + v, 0),
-			wave: ripples.reduce((most, r) => Math.max(most, r.strength), 0),
+			missing:
+				missingGround.reduce((s, v) => s + v, 0) +
+				things.reduce((s, t) => {
+					let lost = 0;
+					for (let i = 0; i < t.original.length; i++)
+						if (t.original[i] >>> 24 > 128 && t.colors[i] >>> 24 === 0) lost++;
+					return s + lost;
+				}, 0),
+			wave: ripples.reduce((m, r) => Math.max(m, r.strength * 2), 0),
 		}),
 	};
 }

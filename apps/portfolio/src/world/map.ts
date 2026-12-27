@@ -121,16 +121,16 @@ export const wideMap: WorldMap = {
 				[1265, 845, 135, 52],
 			],
 		},
-		// 4. Shapens science dome island (east-center)
+		// 4. Shapens science dome island (east-center) — stepped peninsula with a sheltered harbor cove on the south
 		{
 			style: "meadow",
-			cliff: 76,
+			cliff: 72,
 			blobs: [
-				[1945, 825, 175, 88],
-				[2095, 838, 155, 86],
-				[1995, 895, 145, 56],
+				[1945, 815, 170, 76],
+				[2095, 828, 155, 78],
+				[2070, 882, 130, 50],
 			],
-			hills: [[2015, 795, 150, 52]],
+			hills: [[2015, 788, 150, 50]],
 		},
 		// 5. Ogling giant-book cliff headland (far east-north)
 		{
@@ -210,6 +210,7 @@ export const wideMap: WorldMap = {
 		// ---- Ogling cliff island
 		{ id: "book", sprite: "book", x: 2305, y: 636, landmark: "ogling" },
 		{ id: "bush_og", sprite: "bush", x: 2495, y: 652, scale: 0.85 },
+		{ id: "sea_og", sprite: "sea_rock_b", x: 2568, y: 744, scale: 0.88 },
 
 		// ---- Left Automated & Bloxed island
 		{
@@ -247,10 +248,16 @@ export const wideMap: WorldMap = {
 			landmark: "bloxed",
 		},
 		{ id: "pad", sprite: "pad", x: 424, y: 760, landmark: "left" },
+		{ id: "crates_l", sprite: "crates", x: 562, y: 742, scale: 0.72 },
 		{ id: "bush_l1", sprite: "bush", x: 185, y: 734, scale: 0.78 },
+		{ id: "sea_l1", sprite: "sea_rock_a", x: 122, y: 842, scale: 0.85 },
 
 		// ---- Central monument, Mints, Signpost & Village
 		{ id: "letters", sprite: "letters", x: 1488, y: 692 },
+		{ id: "wall_c1", sprite: "wall", x: 1272, y: 748, scale: 0.72 },
+		{ id: "wall_c2", sprite: "wall", x: 1692, y: 752, scale: 0.72 },
+		{ id: "flowers_c1", sprite: "flowers", x: 1384, y: 756, scale: 0.78 },
+		{ id: "flowers_c2", sprite: "flowers", x: 1598, y: 760, scale: 0.78 },
 		{ id: "tree_c1", sprite: "tree_pine", x: 1126, y: 896, scale: 0.78 },
 		{ id: "tree_c2", sprite: "tree_oak", x: 1715, y: 816, scale: 0.85 },
 		{ id: "mill", sprite: "mill", x: 1236, y: 908, landmark: "mints" },
@@ -259,6 +266,14 @@ export const wideMap: WorldMap = {
 		{ id: "tree_c3", sprite: "tree_oak", x: 1795, y: 968, scale: 0.9 },
 		{ id: "house_a2", sprite: "house_a", x: 1732, y: 1038, scale: 0.92 },
 		{ id: "fence_c", sprite: "fence", x: 1626, y: 1044, scale: 0.85 },
+		{
+			id: "firepit_c",
+			sprite: "firepit",
+			x: 1812,
+			y: 1052,
+			scale: 0.78,
+			foot: 1036,
+		},
 		{ id: "post", sprite: "post", x: 1488, y: 1121, scale: 1.05 },
 
 		// ---- Southwest village & Macroni arch
@@ -272,19 +287,23 @@ export const wideMap: WorldMap = {
 			landmark: "macroni",
 		},
 		{ id: "tree_sw1", sprite: "tree_oak", x: 342, y: 974, scale: 0.96 },
+		{ id: "flowers_sw", sprite: "flowers", x: 590, y: 996, scale: 0.82 },
 		{ id: "house", sprite: "house_a", x: 472, y: 1044 },
 		{ id: "fence_sw2", sprite: "fence", x: 230, y: 1036, scale: 0.95 },
 		{ id: "tree_sw2", sprite: "tree_pine", x: 118, y: 1042, scale: 1.05 },
 		{ id: "bush_sw", sprite: "bush", x: 790, y: 1072, scale: 0.95 },
 
-		// ---- Shapens dome island & seaside pier
+		// ---- Shapens dome island & seaside harbor pier
 		{ id: "dome", sprite: "dome", x: 2012, y: 826, landmark: "shapens" },
 		{ id: "rock_s1", sprite: "rock", x: 1848, y: 842, scale: 0.78 },
 		{ id: "rock_s2", sprite: "rock", x: 2178, y: 855, scale: 0.72 },
-		{ id: "dock", sprite: "dock", x: 1936, y: 1004, scale: 0.96, foot: 992 },
-		{ id: "boat", sprite: "boat", x: 2138, y: 1020, scale: 0.92 },
+		{ id: "crates_s", sprite: "crates", x: 1916, y: 904, scale: 0.74 },
+		{ id: "sea_s1", sprite: "sea_rock_c", x: 2348, y: 948, scale: 0.85 },
+		{ id: "dock", sprite: "dock", x: 1978, y: 1004, scale: 0.98, foot: 990 },
+		{ id: "boat", sprite: "boat", x: 2144, y: 1024, scale: 0.92 },
 
 		// ---- Bruhs tropical beach
+		{ id: "sea_b1", sprite: "sea_rock_a", x: 2528, y: 928, scale: 0.82 },
 		{
 			id: "palm_1",
 			sprite: "palm",
@@ -450,6 +469,8 @@ export const tallMap: WorldMap = {
 			scale: 1.05,
 			crop: [466, 154],
 		},
+		{ id: "wall_t1", sprite: "wall", x: 220, y: 832, scale: 0.65 },
+		{ id: "flowers_t1", sprite: "flowers", x: 545, y: 855, scale: 0.7 },
 
 		// ---- Ogling book & wooden signpost
 		{
@@ -464,7 +485,8 @@ export const tallMap: WorldMap = {
 		{ id: "fence_t2", sprite: "fence", x: 356, y: 1146, scale: 0.72 },
 		{ id: "post", sprite: "post", x: 604, y: 1272, scale: 1.15 },
 
-		// ---- Macroni pasta arch
+		// ---- Macroni pasta arch & river rocks
+		{ id: "sea_t1", sprite: "sea_rock_b", x: 405, y: 1474, scale: 0.72 },
 		{ id: "fence_t3", sprite: "fence", x: 106, y: 1326, scale: 0.72 },
 		{
 			id: "arch",
@@ -485,6 +507,7 @@ export const tallMap: WorldMap = {
 			scale: 0.78,
 			landmark: "left",
 		},
+		{ id: "crates_t", sprite: "crates", x: 325, y: 1712, scale: 0.62 },
 		{
 			id: "cubes",
 			sprite: "cubes",
@@ -512,9 +535,18 @@ export const tallMap: WorldMap = {
 			landmark: "shapens",
 		},
 		{ id: "tree_tp1", sprite: "tree_oak", x: 365, y: 1922, scale: 0.72 },
+		{ id: "flowers_tp", sprite: "flowers", x: 315, y: 2032, scale: 0.72 },
 		{ id: "rock_tp1", sprite: "rock", x: 688, y: 2048, scale: 0.65 },
 
 		// ---- Bruhs sunny beach
+		{
+			id: "firepit_t",
+			sprite: "firepit",
+			x: 384,
+			y: 2236,
+			scale: 0.76,
+			foot: 2224,
+		},
 		{
 			id: "palm_t",
 			sprite: "palm",

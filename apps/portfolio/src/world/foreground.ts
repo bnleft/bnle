@@ -1,4 +1,4 @@
-import type { Art } from "./art";
+import type { Art, SpriteName } from "./art";
 import { type Surface, createBrush, surface } from "./brush";
 import { drawBruh } from "./residents";
 import { type Scene, pick, random } from "./scene";
@@ -6,8 +6,9 @@ import { type Scene, pick, random } from "./scene";
 const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
 const FRAME_SLIDE = 18;
+const FG_SPRITES: readonly SpriteName[] = ["fg_1", "fg_2", "fg_3", "fg_4"];
 
-/** What is right in front of us: lush close-up foliage from the shared atlas, and now and then a peeking face. */
+/** What is right in front of us: four distinct hand-painted botanical clusters, and now and then a peeking face. */
 export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
@@ -15,16 +16,17 @@ export function createForeground(scene: Scene, art: Art) {
 	const ROWS = wideScene ? 260 : 200;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
-	const [psx, psy, psw, psh] = art.sprites.plant;
 	const plants = layout.plants.map(([variant, x, sink]) => {
+		const name = FG_SPRITES[variant % FG_SPRITES.length];
+		const [psx, psy, psw, psh] = art.sprites[name];
 		const scale = wideScene
-			? 0.88 + (variant % 3) * 0.12
+			? 0.92 + (variant % 2) * 0.12
 			: 0.72 + (variant % 2) * 0.14;
 		const pw = Math.round(psw * scale);
 		const ph = Math.round(psh * scale);
 		const cut = surface(pw, ph);
 		cut.imageSmoothingEnabled = false;
-		if (variant % 2 === 1) {
+		if (variant >= FG_SPRITES.length) {
 			cut.translate(pw, 0);
 			cut.scale(-1, 1);
 		}
@@ -114,13 +116,14 @@ export function createForeground(scene: Scene, art: Art) {
 			layer.setTransform(1, 0, 0, 1, 0, 0);
 			layer.globalCompositeOperation = "source-atop";
 			const { night, sunset } = scene.sky.mix;
-			for (const [color, strength] of [
-				["#141c4a", night * 0.58],
-				["#7a2f5a", sunset * 0.28],
-			] as const) {
-				if (strength <= 0.01) continue;
-				layer.globalAlpha = strength;
-				layer.fillStyle = color;
+			if (sunset > 0.01) {
+				layer.globalAlpha = sunset * 0.34;
+				layer.fillStyle = "#6c2a54";
+				layer.fillRect(0, 0, width, ROWS);
+			}
+			if (night > 0.01) {
+				layer.globalAlpha = night * 0.64;
+				layer.fillStyle = "#101b4a";
 				layer.fillRect(0, 0, width, ROWS);
 			}
 			layer.globalAlpha = 1;

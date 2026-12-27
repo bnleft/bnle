@@ -166,7 +166,7 @@ export async function startWorld({
 	const robots = createRobots(scene);
 	const scenery = createScenery(scene, art, robots, omitRoaming);
 	const residents = createResidents(scene);
-	const sky = createSky(scene, omitSun);
+	const sky = createSky(scene, art, omitSun);
 	const foreground = createForeground(scene, art);
 
 	// ---- the links stay on what they are painted on
