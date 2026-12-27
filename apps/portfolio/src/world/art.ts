@@ -2,7 +2,7 @@ import tallObjects from "@/assets/world/tall/objects.json";
 import tallPlants from "@/assets/world/tall/plants.json";
 import wideObjects from "@/assets/world/wide/objects.json";
 import widePlants from "@/assets/world/wide/plants.json";
-import { type ProjectId, profiles, projects } from "@/data/links";
+import { type ProjectId, projects } from "@/data/links";
 import type { Light } from "./clock";
 import type { Kind } from "./layout";
 
@@ -19,17 +19,10 @@ const logos = import.meta.glob<string>("../assets/projects/*.svg", {
 	query: "?raw",
 	import: "default",
 });
-const profileLogos = import.meta.glob<string>(
-	"../assets/{github,linkedin,x,kaggle,huggingface}.svg",
-	{
-		eager: true,
-		query: "?raw",
-		import: "default",
-	},
-);
 
 /** Firefox won't draw a logo on a canvas unless the file says how big it is, and most of ours don't. */
-function svgUrl(source: string | undefined) {
+function logoUrl(icon: string) {
+	const source = logos[`../assets/projects/${icon}.svg`];
 	if (!source) return undefined;
 	const tag = source.match(/<svg[^>]*>/)?.[0] ?? "";
 	const sized = /\swidth=/.test(tag)
@@ -37,10 +30,6 @@ function svgUrl(source: string | undefined) {
 		: source.replace("<svg", '<svg width="64" height="64"');
 	return `data:image/svg+xml,${encodeURIComponent(sized)}`;
 }
-const logoUrl = (icon: string) =>
-	svgUrl(logos[`../assets/projects/${icon}.svg`]);
-const profileUrl = (icon: string) =>
-	svgUrl(profileLogos[`../assets/${icon}.svg`]);
 
 /** Name, foot line in world units, then place, size and place on the object sheet in picture pixels. */
 type ObjectRow = [
@@ -69,7 +58,6 @@ export type Art = {
 		cuts: [x: number, width: number][];
 	};
 	icons: Record<ProjectId, HTMLImageElement>;
-	profileIcons: Record<string, HTMLImageElement>;
 };
 
 async function load(url: string | undefined, signal: AbortSignal) {
@@ -106,7 +94,7 @@ export async function loadArt(kind: Kind, signal: AbortSignal): Promise<Art> {
 		materials,
 		objectNumbers,
 		sheet,
-		...loadedIcons
+		...icon
 	] = await Promise.all([
 		lit("sky"),
 		lit("cloud"),
@@ -116,10 +104,7 @@ export async function loadArt(kind: Kind, signal: AbortSignal): Promise<Art> {
 		picture("objects.png"),
 		picture("plants.webp"),
 		...projects.map((project) => load(logoUrl(project.icon), signal)),
-		...profiles.map((profile) => load(profileUrl(profile.icon), signal)),
 	]);
-	const icon = loadedIcons.slice(0, projects.length);
-	const profileIcon = loadedIcons.slice(projects.length);
 	const plantTable = kind === "wide" ? widePlants : tallPlants;
 	return {
 		sky,
@@ -137,8 +122,5 @@ export async function loadArt(kind: Kind, signal: AbortSignal): Promise<Art> {
 		icons: Object.fromEntries(
 			projects.map((project, i) => [project.id, icon[i]]),
 		) as Record<ProjectId, HTMLImageElement>,
-		profileIcons: Object.fromEntries(
-			profiles.map((profile, i) => [profile.icon, profileIcon[i]]),
-		) as Record<string, HTMLImageElement>,
 	};
 }

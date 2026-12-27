@@ -39,7 +39,11 @@ export async function runChecks() {
 	const check = (name: string, passed: boolean, detail: unknown = "") =>
 		write(`${passed ? "PASS" : "FAIL"} ${kind}: ${name} ${detail}`.trimEnd());
 
-	const fresh = async (startTime?: number, omitSun = false) => {
+	const fresh = async (
+		startTime?: number,
+		omitSun = false,
+		omitRoaming = false,
+	) => {
 		const stop = new AbortController();
 		const world = await startWorld({
 			kind,
@@ -48,6 +52,7 @@ export async function runChecks() {
 			say,
 			startTime,
 			omitSun,
+			omitRoaming,
 			signal: stop.signal,
 		});
 		world.inspect.drawEverything(true);
@@ -57,13 +62,15 @@ export async function runChecks() {
 	};
 	const still = query.get("still") as keyof typeof stillTimes | null;
 	if (still) {
-		const { world } = await fresh(0, true);
+		const { world } = await fresh(0, true, true);
 		world.inspect.setTime(stillTimes[still]);
 		for (let i = 0; i < 40; i++) world.frame(1 / 20);
-		// Leave out anybody in front of a sign: in a still picture they would never move on.
+		// Keep only stationary bruhs in the still picture so roaming ones never ghost when the live canvas fades in.
 		const { scenery, residents } = world.inspect;
+		const stationary = new Set(["napper", "reader", "lounger", "camper"]);
 		const clear = residents.bruhs.filter(
 			(one) =>
+				stationary.has(one.role) &&
 				!scenery.signs.some(
 					(sign) =>
 						one.y >= sign.y &&
@@ -176,6 +183,22 @@ export async function runChecks() {
 			check("and the ground shakes", stage.style.transform !== "");
 			run(1);
 			check("then it stops", stage.style.transform === "" && scene.lean < 0.01);
+			// Verify archRoller and sailor never vanish or teleport across their turnarounds.
+			let jumped = false;
+			const watched = residents.bruhs.filter(
+				(one) => one.role === "archRoller" || one.role === "sailor",
+			);
+			let prev = watched.map((one) => [one.x, one.y]);
+			for (let step = 0; step < 60; step++) {
+				run(0.25);
+				watched.forEach((one, idx) => {
+					const [px, py] = prev[idx] ?? [one.x, one.y];
+					if (residents.hidden(one) || Math.hypot(one.x - px, one.y - py) > 90)
+						jumped = true;
+				});
+				prev = watched.map((one) => [one.x, one.y]);
+			}
+			check("arch roller and sailor stay visible without teleporting", !jumped);
 		},
 		water({ world, run, tap }) {
 			const [x, y] = kind === "wide" ? [2250, 960] : [60, 680];

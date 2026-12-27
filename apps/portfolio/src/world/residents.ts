@@ -212,11 +212,22 @@ export function createResidents(scene: Scene) {
 		}
 	});
 	layout.loungers.forEach((at, number) => add("lounger", at, { number }));
-	const archCycle = (scene.time % 7) / 7;
-	add("archRoller", [0, 0], {
-		progress: archCycle < 0.7 ? archCycle / 0.7 : 0,
-		wait: archCycle < 0.7 ? 0 : (1 - archCycle) * 7,
-	});
+	const archPhase = thereAndBack(scene.time * 0.14);
+	const archAround = Math.PI * (1.02 - archPhase.at * 1.04);
+	add(
+		"archRoller",
+		[
+			layout.arch.x + Math.cos(archAround) * layout.arch.width,
+			Math.min(
+				layout.arch.y + 20,
+				layout.arch.y - Math.sin(archAround) * layout.arch.height + 2,
+			),
+		],
+		{
+			progress: archPhase.at,
+			direction: archPhase.going ? 1 : -1,
+		},
+	);
 	const stops = layout.letterTops.points.length;
 	const hopSpan = Math.max(1, (stops - 1) * 2);
 	const hopStep = Math.floor(scene.time / 2.2) % hopSpan;
@@ -231,7 +242,11 @@ export function createResidents(scene: Scene) {
 	add("napper", layout.nap.at);
 	add("reader", layout.reader.at);
 	layout.campers.forEach((at, number) => add("camper", at, { number }));
-	add("sailor", [0, 0], { progress: (0.2 + scene.time * 0.018) % 1 });
+	const sailPhase = thereAndBack(0.2 + scene.time * 0.018);
+	add("sailor", [0, 0], {
+		progress: sailPhase.at,
+		direction: sailPhase.going ? 1 : -1,
+	});
 
 	const breathe = (bruh: Bruh, swell: number) => {
 		bruh.stretchY = 1 + swell;
@@ -300,21 +315,25 @@ export function createResidents(scene: Scene) {
 	}
 
 	function rollOverArch(bruh: Bruh, seconds: number) {
+		const { arch } = layout;
 		if (bruh.wait > 0) {
 			bruh.wait -= seconds;
-			return;
-		}
-		const { arch } = layout;
-		const speed = 0.12 + 0.5 * Math.abs(bruh.progress - 0.5);
-		bruh.progress += seconds * speed;
-		if (bruh.progress > 1) {
-			bruh.progress = 0;
-			bruh.wait = random(1.5, 3);
+			bruh.angle += (upright(bruh.angle) - bruh.angle) * ease(seconds, 6);
+			breathe(bruh, -Math.sin(scene.time * 3 + bruh.nature * 9) * 0.04);
+		} else {
+			const speed = 0.12 + 0.5 * Math.abs(bruh.progress - 0.5);
+			bruh.progress += bruh.direction * seconds * speed;
+			if (bruh.progress >= 1 || bruh.progress <= 0) {
+				bruh.progress = Math.min(1, Math.max(0, bruh.progress));
+				bruh.direction = bruh.direction === 1 ? -1 : 1;
+				bruh.wait = random(1.2, 2.6);
+			}
+			bruh.angle += bruh.direction * seconds * speed * 22;
+			breathe(bruh, 0);
 		}
 		const around = Math.PI * (1.02 - bruh.progress * 1.04);
 		bruh.x = arch.x + Math.cos(around) * arch.width;
 		bruh.y = Math.min(arch.y + 20, arch.y - Math.sin(around) * arch.height + 2);
-		bruh.angle += seconds * speed * 22;
 	}
 
 	function hopLetters(bruh: Bruh, seconds: number) {
@@ -346,12 +365,21 @@ export function createResidents(scene: Scene) {
 
 	function sail(bruh: Bruh, seconds: number) {
 		const [from, to, y] = layout.boat;
-		bruh.progress = (bruh.progress + seconds * 0.018) % 1;
+		bruh.progress += bruh.direction * seconds * 0.018;
+		if (bruh.progress >= 1 || bruh.progress <= 0) {
+			bruh.progress = Math.min(1, Math.max(0, bruh.progress));
+			bruh.direction = bruh.direction === 1 ? -1 : 1;
+		}
 		bruh.x = from + (to - from) * bruh.progress;
 		bruh.y = y - 8 + Math.sin(scene.time * 2) * 1.6;
 		bruh.angle = Math.sin(scene.time * 2) * 0.12;
 		if (Math.random() < seconds * 5)
-			terrain.ripple(bruh.x / 2 - depth.radius(y), bruh.y / 2 + 2, 0.35, 1);
+			terrain.ripple(
+				bruh.x / 2 - bruh.direction * depth.radius(y),
+				bruh.y / 2 + 2,
+				0.35,
+				1,
+			);
 	}
 
 	function live(bruh: Bruh, seconds: number) {
@@ -401,11 +429,9 @@ export function createResidents(scene: Scene) {
 		return bruh.y;
 	}
 
-	const hidden = (bruh: Bruh) =>
-		bruh.role === "archRoller" && bruh.progress === 0;
+	const hidden = (_bruh: Bruh) => false;
 
 	function draw(bruh: Bruh) {
-		if (hidden(bruh)) return;
 		const { brush } = scene;
 		const radius = depth.radius(footOf(bruh));
 		const slide = scene.lean * (60 + bruh.nature * 90);
@@ -413,10 +439,6 @@ export function createResidents(scene: Scene) {
 		const [middle, ground] = [x / 2, bruh.y / 2];
 
 		if (bruh.role === "sailor") {
-			scene.brush.target.globalAlpha = Math.min(
-				1,
-				Math.min(bruh.progress, 1 - bruh.progress) * 14,
-			);
 			drawBruh(brush, bruh.x, bruh.y, radius, bruh.angle);
 			const [left, top, half] = [
 				Math.round(bruh.x / 2),
@@ -426,14 +448,14 @@ export function createResidents(scene: Scene) {
 			brush.rect(left - half, top, half * 2, 1, "#e0a25f");
 			brush.rect(left - half + 1, top + 1, half * 2 - 2, 2, "#8a4f35");
 			brush.rect(left - half + 3, top + 3, half * 2 - 6, 1, "#5b3030");
+			const oarBase = bruh.direction === 1 ? left - half - 2 : left + half - 2;
 			brush.rect(
-				left - half - 2 + Math.sin(scene.time * 2.4) * 3,
+				oarBase + Math.sin(scene.time * 2.4) * 3,
 				top + 2,
 				4,
 				1,
 				"#f1d9a8",
 			);
-			brush.target.globalAlpha = 1;
 			return;
 		}
 

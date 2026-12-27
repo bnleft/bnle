@@ -48,6 +48,8 @@ export type WorldOptions = {
 	initialPan?: number;
 	/** Leave the sun and moon out of the canvas, used when baking the static still pictures. */
 	omitSun?: boolean;
+	/** Leave roaming characters out of the canvas, used when baking stills so nothing ghosts on wake. */
+	omitRoaming?: boolean;
 	/** Starting world clock in seconds. Defaults to real time of day so reloads stay continuous. */
 	startTime?: number;
 	/** Residents captured just before a reload, so walkers pick up where they left off. */
@@ -68,6 +70,7 @@ export async function startWorld({
 	hourShift = 0,
 	initialPan = 0,
 	omitSun = false,
+	omitRoaming = false,
 	startTime,
 	savedResidents,
 	signal,
@@ -161,7 +164,7 @@ export async function startWorld({
 	};
 
 	const robots = createRobots(scene);
-	const scenery = createScenery(scene, art, robots);
+	const scenery = createScenery(scene, art, robots, omitRoaming);
 	const residents = createResidents(scene);
 	const sky = createSky(scene, art, omitSun);
 	const foreground = createForeground(scene, art);

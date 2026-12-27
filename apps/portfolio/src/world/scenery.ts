@@ -32,6 +32,86 @@ export type Sign = {
 	studio: boolean;
 };
 
+/** Crisp pixel-art icons for the wooden navigation signpost. */
+const PROFILE_GLYPHS: Record<string, string[]> = {
+	github: [
+		"..##...##..",
+		"..#######..",
+		".#########.",
+		"###########",
+		"###########",
+		"###########",
+		".#########.",
+		"..#######..",
+		"#..#####...",
+		".#######...",
+		"...##.##...",
+	],
+	linkedin: [
+		".#########.",
+		"###########",
+		"##.########",
+		"###########",
+		"##.##...###",
+		"##.##.#..##",
+		"##.##.##.##",
+		"##.##.##.##",
+		"##.##.##.##",
+		"###########",
+		".#########.",
+	],
+	x: [
+		"####.....##",
+		"##.##...##.",
+		".##.##.##..",
+		"..##.###...",
+		"...####....",
+		"...#####...",
+		"..###.##...",
+		".##.##.##..",
+		"##...##.##.",
+		"#.....####.",
+	],
+	kaggle: [
+		"##.......",
+		"##.......",
+		"##.......",
+		"##...###.",
+		"##..###..",
+		"##.###...",
+		"#####....",
+		"##.###...",
+		"##..###..",
+		"##...###.",
+		"##....###",
+	],
+	huggingface: [
+		"...#####...",
+		".#########.",
+		"###########",
+		"##.##.##.##",
+		"###########",
+		"##.#...#.##",
+		"#.##...##.#",
+		"##.#####.##",
+		"###.###.###",
+		".##.....##.",
+	],
+};
+
+/** Snap semi-transparent SVG edge pixels so downsampled logos stay crisp pixel art. */
+function crispIcon(icon: HTMLImageElement, size = 15) {
+	const tile = surface(size, size);
+	tile.imageSmoothingQuality = "high";
+	tile.drawImage(icon, 0, 0, size, size);
+	const image = tile.getImageData(0, 0, size, size);
+	const { data } = image;
+	for (let i = 0; i < data.length; i += 4)
+		data[i + 3] = (data[i + 3] ?? 0) >= 115 ? 255 : 0;
+	tile.putImageData(image, 0, 0);
+	return tile.canvas;
+}
+
 /** Paint each sign board once (posts are drawn planted on the ground so hovering only lifts the board). */
 function paintSigns(scene: Scene, art: Art): Sign[] {
 	return projects.map(({ id, name, studio }) => {
@@ -62,9 +142,33 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 			fill(7, 7, 3, 3, studioLogo.cream);
 			fill(13, 7, 3, 3, studioLogo.red);
 			fill(8, 13, 7, 2, studioLogo.cream);
+		} else if (id === "bruhs") {
+			// Crisp pixel-art bruh face matching the residents.
+			const circle = [
+				"....#####....",
+				"..#########..",
+				".###########.",
+				".###########.",
+				"#############",
+				"#############",
+				"#############",
+				"#############",
+				"#############",
+				".###########.",
+				".###########.",
+				"..#########..",
+				"....#####....",
+			];
+			circle.forEach((row, r) => {
+				[...row].forEach((cell, c) => {
+					if (cell === "#") fill(5 + c, 4 + r, 1, 1, "#fada5e");
+				});
+			});
+			fill(7, 8, 3, 1, "#141210");
+			fill(13, 8, 3, 1, "#141210");
+			fill(9, 12, 5, 1, "#ec5a4e");
 		} else {
-			board.imageSmoothingQuality = "high";
-			board.drawImage(art.icons[id], 4, 3, 15, 15);
+			board.drawImage(crispIcon(art.icons[id], 15), 4, 3);
 		}
 		board.fillStyle = studio ? "#fffaea" : "#2a2440";
 		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 22, 7);
@@ -88,59 +192,56 @@ type PaintedPlank = {
 	lit: HTMLCanvasElement;
 };
 
-/** Paint each navigation signpost label in crisp pixel art, tilted to match its wooden plank. */
-function paintPlanks(scene: Scene, art: Art): PaintedPlank[] {
+/** Tilt a pixel sprite along a plank angle by shifting each column vertically — keeps every stem crisp. */
+function shear(source: HTMLCanvasElement, angle: number) {
+	const [w, h] = [source.width, source.height];
+	const slope = Math.tan(angle);
+	const drop = Math.ceil((w / 2) * Math.abs(slope));
+	const out = surface(w, h + drop * 2);
+	for (let x = 0; x < w; x++) {
+		const dy = Math.round((x - w / 2) * slope);
+		out.drawImage(source, x, 0, 1, h, x, drop + dy, 1, h);
+	}
+	return out.canvas;
+}
+
+/** Paint each navigation signpost label in crisp pixel art, sheared to match its wooden plank angle. */
+function paintPlanks(scene: Scene): PaintedPlank[] {
 	return profiles.map((profile, i) => {
 		const [x, y, tilt] = scene.layout.planks[i] ?? [0, 0, 0, 0];
 		const label = profile.name === "X" ? "" : profile.name;
-		const iconSize = label ? 11 : 12;
-		const gap = label ? 3 : 0;
+		const glyph = PROFILE_GLYPHS[profile.icon] ?? [];
+		const glyphW = glyph[0]?.length ?? 0;
+		const glyphH = glyph.length;
+		const gap = label && glyphW ? 3 : 0;
 		const textW = label ? wordWidth(label) : 0;
-		const contentW = iconSize + gap + textW;
-		const pad = 4;
-		const w = contentW + pad * 2;
-		const h = 16;
+		const pad = 2;
+		const w = glyphW + gap + textW + pad * 2;
+		const h = 15;
 		const angle = (tilt * Math.PI) / 180;
-		const outW = Math.ceil(
-			Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle)),
-		);
-		const outH = Math.ceil(
-			Math.abs(w * Math.sin(angle)) + Math.abs(h * Math.cos(angle)),
-		);
 
 		const make = (fg: string, shadow: string) => {
 			const flat = surface(w, h);
-			const icon = art.profileIcons[profile.icon];
-			if (icon) {
-				const stamp = (color: string, dy: number) => {
-					const glyph = surface(iconSize, iconSize);
-					glyph.drawImage(icon, 0, 0, iconSize, iconSize);
-					glyph.globalCompositeOperation = "source-in";
-					glyph.fillStyle = color;
-					glyph.fillRect(0, 0, iconSize, iconSize);
-					flat.drawImage(
-						glyph.canvas,
-						pad,
-						Math.floor((h - iconSize) / 2) + dy,
-					);
-				};
-				stamp(shadow, 1);
-				stamp(fg, 0);
-			}
+			const drawGlyph = (color: string, dy: number) => {
+				flat.fillStyle = color;
+				const gy = Math.floor((h - glyphH) / 2) + dy;
+				glyph.forEach((row, r) => {
+					[...row].forEach((cell, c) => {
+						if (cell === "#") flat.fillRect(pad + c, gy + r, 1, 1);
+					});
+				});
+			};
+			drawGlyph(shadow, 1);
+			drawGlyph(fg, 0);
 			if (label) {
-				const tx = pad + iconSize + gap;
+				const tx = pad + glyphW + gap;
 				const ty = Math.floor((h - 8) / 2);
 				flat.fillStyle = shadow;
 				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty + 1);
 				flat.fillStyle = fg;
 				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty);
 			}
-			const rotated = surface(outW, outH);
-			rotated.imageSmoothingEnabled = false;
-			rotated.translate(outW / 2, outH / 2);
-			rotated.rotate(angle);
-			rotated.drawImage(flat.canvas, -w / 2, -h / 2);
-			return rotated.canvas;
+			return shear(flat.canvas, angle);
 		};
 
 		return {
@@ -152,13 +253,18 @@ function paintPlanks(scene: Scene, art: Art): PaintedPlank[] {
 	});
 }
 
-export function createScenery(scene: Scene, art: Art, robots: Robots) {
+export function createScenery(
+	scene: Scene,
+	art: Art,
+	robots: Robots,
+	omitRoaming = false,
+) {
 	const { layout, depth, terrain, brush } = scene;
 	const wideScene = layout.kind === "wide";
 	/** The wide world is painted in more pixels, so small things and glows are drawn bigger there. */
 	const grand = wideScene ? 1.5 : 1;
 	const signs = paintSigns(scene, art);
-	const planks = paintPlanks(scene, art);
+	const planks = paintPlanks(scene);
 	const lit = (...ids: ProjectId[]) =>
 		scene.lit !== null && ids.includes(scene.lit);
 	const chance = (perSecond: number, seconds: number) =>
@@ -465,13 +571,22 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 
 	// ---- the jetpack robot, who flies about and repairs what visitors break
 
+	const jetStartTrip = (scene.time * 0.09) % 2;
+	const jetStartAt = thereAndBack(jetStartTrip).at;
+	const jetStartPart = jetStartAt * jetStartAt * (3 - 2 * jetStartAt);
 	const jet = {
-		x: layout.jetpack[0][0],
-		y: layout.jetpack[0][1],
-		trip: 0,
+		x:
+			layout.jetpack[0][0] +
+			(layout.jetpack[1][0] - layout.jetpack[0][0]) * jetStartPart,
+		y:
+			layout.jetpack[0][1] +
+			(layout.jetpack[1][1] - layout.jetpack[0][1]) * jetStartPart -
+			Math.sin(jetStartPart * Math.PI) * 36,
+		trip: jetStartTrip,
 		repairing: false,
 	};
 	function flyJetpack(seconds: number) {
+		if (omitRoaming) return;
 		const crater = terrain.crater();
 		let target: { x: number; y: number };
 		if (crater && terrain.quiet() > 1.2)
@@ -869,8 +984,8 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 
 	// ---- everyone at work
 
-	let courierTrip = 0.3;
-	let patrolTrip = 0.3;
+	let courierTrip = (0.3 + scene.time * 0.06) % 2;
+	let patrolTrip = (0.3 + scene.time * 0.035) % 2;
 
 	return {
 		signs,
@@ -912,20 +1027,22 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 				});
 			}
 
-			courierTrip += seconds * (lit("bloxed", "left") ? 0.17 : 0.06);
-			layout.couriers.forEach((path, i) => {
-				const { at, going } = thereAndBack(
-					courierTrip * (i ? 0.7 : 1) + i * 0.8,
-				);
-				const { x, y } = along(path, at);
-				scene.at(y, () => {
-					drawShadow(scene, x, y);
-					robots.studio(x, y, beat + i, {
-						carrying: going,
-						blink: beat % 27 === i,
+			if (!omitRoaming) {
+				courierTrip += seconds * (lit("bloxed", "left") ? 0.17 : 0.06);
+				layout.couriers.forEach((path, i) => {
+					const { at, going } = thereAndBack(
+						courierTrip * (i ? 0.7 : 1) + i * 0.8,
+					);
+					const { x, y } = along(path, at);
+					scene.at(y, () => {
+						drawShadow(scene, x, y);
+						robots.studio(x, y, beat + i, {
+							carrying: going,
+							blink: beat % 27 === i,
+						});
 					});
 				});
-			});
+			}
 			if (layout.arcadePlayer) {
 				const [x, y] = layout.arcadePlayer.at;
 				scene.at(y, () => {
@@ -943,20 +1060,22 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 				scene.at(at[1], () => drawSleepingRobot(at));
 			}
 
-			patrolTrip += seconds * 0.035;
-			const leftward =
-				layout.patrol[0][0] > layout.patrol[layout.patrol.length - 1][0];
-			// Two robots with their dog in between, keeping their distance.
-			const { at: lead, going } = thereAndBack(patrolTrip);
-			const gap = Math.min(0.32, 84 / along(layout.patrol, 0).length);
-			for (let i = 0; i < 3; i++) {
-				const at = lead * (1 - gap * 2) + i * gap;
-				const { x, y } = along(layout.patrol, at);
-				scene.at(y, () => {
-					drawShadow(scene, x, y);
-					if (i === 1) robots.dog(x, y, beat, leftward === going ? -1 : 1);
-					else robots.lab(x, y, beat + i, { blink: beat % 31 === i });
-				});
+			if (!omitRoaming) {
+				patrolTrip += seconds * 0.035;
+				const leftward =
+					layout.patrol[0][0] > layout.patrol[layout.patrol.length - 1][0];
+				// Two robots with their dog in between, keeping their distance.
+				const { at: lead, going } = thereAndBack(patrolTrip);
+				const gap = Math.min(0.32, 84 / along(layout.patrol, 0).length);
+				for (let i = 0; i < 3; i++) {
+					const at = lead * (1 - gap * 2) + i * gap;
+					const { x, y } = along(layout.patrol, at);
+					scene.at(y, () => {
+						drawShadow(scene, x, y);
+						if (i === 1) robots.dog(x, y, beat, leftward === going ? -1 : 1);
+						else robots.lab(x, y, beat + i, { blink: beat % 31 === i });
+					});
+				}
 			}
 
 			scene.at(layout.buried[1] - 40, () => {

@@ -28,14 +28,9 @@ export function createForeground(scene: Scene, art: Art) {
 			picture: cut.canvas,
 		};
 	});
-	/** Counts down to the next peek, then below zero while it lasts. */
-	const peekCycle = 19;
-	let untilPeek =
-		scene.time > 0 ? peekCycle - PEEK_SECONDS - (scene.time % peekCycle) : 6;
-	let peekX =
-		untilPeek < 0
-			? layout.peeks[Math.floor(scene.time / peekCycle) % layout.peeks.length]
-			: 0;
+	/** Counts down to the next peek, then below zero while it lasts. Always starts below the frame so it rises smoothly. */
+	let untilPeek = scene.time > 0 ? 3 + ((19 - (scene.time % 19)) % 12) : 6;
+	let peekX = 0;
 	let raised = 0;
 
 	return {
