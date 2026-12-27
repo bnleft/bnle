@@ -5,7 +5,7 @@ import { type Scene, pick, random, windAt } from "./scene";
 
 const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
-const FRAME_SLIDE = 18;
+const FRAME_SLIDE = 9;
 const FG_SPRITES: readonly SpriteName[] = ["fg_1", "fg_2", "fg_3", "fg_4"];
 
 /** What is right in front of us: four distinct hand-painted botanical clusters, and now and then a peeking face. */
@@ -13,7 +13,7 @@ export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
 	/** Rows at the bottom of the picture that the close-up plants reach. */
-	const ROWS = wideScene ? 280 : 220;
+	const ROWS = wideScene ? 140 : 110;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
 	const plants = layout.plants.map(([variant, x, sink]) => {
@@ -64,7 +64,7 @@ export function createForeground(scene: Scene, art: Art) {
 					-untilPeek * 1.6,
 					(PEEK_SECONDS + untilPeek) * 1.6,
 				);
-				const radius = wideScene ? 92 : 60;
+				const radius = wideScene ? 46 : 30;
 				brush.offset = slide;
 				drawBruh(
 					brush,
@@ -81,28 +81,21 @@ export function createForeground(scene: Scene, art: Art) {
 			for (const plant of plants) {
 				const top = height - plant.height + plant.sink;
 				let left = plant.x + slide;
-				if (plant.x < 0) left = Math.min(-10, left);
+				if (plant.x < 0) left = Math.min(-5, left);
 				else if (plant.x + plant.width > width)
-					left = Math.max(
-						width - plant.width + 10,
-						plant.x - FRAME_SLIDE,
-						left,
-					);
+					left = Math.max(width - plant.width + 5, plant.x - FRAME_SLIDE, left);
 				const slices = 8;
 				const breeze = windAt(plant.x + plant.width * 0.5, scene.time, width);
 				for (let i = 0; i < slices; i++) {
 					const from = Math.round((i * plant.height) / slices);
 					const rows = Math.round(((i + 1) * plant.height) / slices) - from;
 					const flex = (slices - i) / slices;
-					// Coordinated coastal gust bends fronds eastward while gentle flutter ripples each slice
-					const sway =
-						Math.round(
-							(breeze * 5.2 * flex +
-								Math.sin(scene.time * 1.4 + plant.x * 0.02 + i * 0.38) *
-									(1.4 + breeze * 2.2) *
-									flex) /
-								2,
-						) * 2;
+					const sway = Math.round(
+						breeze * 2.6 * flex +
+							Math.sin(scene.time * 1.4 + plant.x * 0.04 + i * 0.38) *
+								(0.7 + breeze * 1.1) *
+								flex,
+					);
 					layer.drawImage(
 						plant.picture,
 						0,

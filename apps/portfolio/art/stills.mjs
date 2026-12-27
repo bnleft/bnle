@@ -51,7 +51,7 @@ async function draw(kind, light) {
 	const png = await capture(`${kind}&still=${light}`);
 	const image = await sharp(png)
 		.webp({
-			quality: kind === "wide" ? 56 : 70,
+			quality: kind === "wide" ? 86 : 90,
 			effort: 6,
 			smartSubsample: true,
 		})
@@ -62,11 +62,10 @@ async function draw(kind, light) {
 }
 
 async function drawOg() {
-	// Capture the live sunlit desktop world (with Bruh sun + residents) and center-crop to exact 1200x630 OG ratio.
+	// Capture the live sunlit desktop world at native 1x (1920x640) and crop 1200x630 cleanly at exact 1:1!
 	const png = await capture("wide&still=day&og=1");
 	const image = await sharp(png)
-		.extract({ left: 520, top: 0, width: 2438, height: 1280 })
-		.resize(1200, 630, { kernel: "lanczos3" })
+		.extract({ left: 266, top: 5, width: 1200, height: 630 })
 		.png({ compressionLevel: 9, palette: true, quality: 92 })
 		.toBuffer();
 	return { file: "public/og.png", image };

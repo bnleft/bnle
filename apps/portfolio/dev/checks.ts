@@ -76,8 +76,8 @@ export async function runChecks() {
 					!scenery.signs.some(
 						(sign) =>
 							one.y >= sign.y &&
-							one.y < sign.y + 120 &&
-							Math.abs(one.x - sign.x) < sign.width + 60,
+							one.y < sign.y + 60 &&
+							Math.abs(one.x - sign.x) < sign.width + 30,
 					),
 			);
 			residents.bruhs.splice(0, residents.bruhs.length, ...clear);
@@ -150,11 +150,11 @@ export async function runChecks() {
 								(other) =>
 									other !== head &&
 									other.kind !== wanted &&
-									Math.hypot(other.x - head.x, other.y - head.y) < 90,
+									Math.hypot(other.x - head.x, other.y - head.y) < 45,
 							) &&
 							!residents.bruhs.some((one) => {
 								const at = residents.middleOf(one);
-								return Math.hypot(at.x - head.x, at.y - head.y) < 100;
+								return Math.hypot(at.x - head.x, at.y - head.y) < 50;
 							}),
 					);
 					if (!alone) continue;
@@ -196,7 +196,7 @@ export async function runChecks() {
 				run(0.25);
 				watched.forEach((one, idx) => {
 					const [px, py] = prev[idx] ?? [one.x, one.y];
-					if (residents.hidden(one) || Math.hypot(one.x - px, one.y - py) > 180)
+					if (residents.hidden(one) || Math.hypot(one.x - px, one.y - py) > 90)
 						jumped = true;
 				});
 				prev = watched.map((one) => [one.x, one.y]);
@@ -204,7 +204,7 @@ export async function runChecks() {
 			check("arch roller and sailor stay visible without teleporting", !jumped);
 		},
 		water({ world, run, tap }) {
-			const [x, y] = kind === "wide" ? [6000, 1880] : [120, 3040];
+			const [x, y] = kind === "wide" ? [3000, 940] : [60, 1520];
 			// Clear everyone away from the spot first.
 			for (const one of world.inspect.residents.bruhs) one.x = -500;
 			world.inspect.robots.heads.length = 0;
@@ -228,7 +228,7 @@ export async function runChecks() {
 				return;
 			}
 			// Splash at the far right, then look where it can't be seen.
-			tap(7080, 1480);
+			tap(3540, 740);
 			run(0.1);
 			world.inspect.drawEverything(false);
 			run(4);
@@ -236,12 +236,12 @@ export async function runChecks() {
 			const later = world.inspect.terrain.count().wave;
 			check(
 				"a splash out of sight doesn't grow",
-				right < 3500 && later < 8,
+				right < 1750 && later < 8,
 				`${later.toFixed(1)}, columns up to ${right}`,
 			);
 		},
 		digging({ world, run, tap }) {
-			const [x, y] = kind === "wide" ? [3400, 1920] : [1040, 1960];
+			const [x, y] = kind === "wide" ? [1700, 960] : [520, 980];
 			world.inspect.robots.heads.length = 0;
 			for (const one of world.inspect.residents.bruhs) {
 				one.x = -500;
@@ -252,7 +252,7 @@ export async function runChecks() {
 			}
 			tap(x, y);
 			const { missing } = world.inspect.terrain.count();
-			check("tapped ground breaks", missing > 60, `${missing} pixels`);
+			check("tapped ground breaks", missing > 30, `${missing} pixels`);
 			run(4);
 			check("the jetpack robot comes", world.inspect.scenery.repairing());
 			run(9);
@@ -276,8 +276,8 @@ export async function runChecks() {
 			residents.bruhs.length = 0;
 			world.inspect.robots.heads.length = 0;
 			let cloud: [number, number] | null = null;
-			for (let y = 120; y < layout.horizon * 0.8 && !cloud; y += 40)
-				for (let x = 60; x < layout.width && !cloud; x += 40) {
+			for (let y = 60; y < layout.horizon * 0.8 && !cloud; y += 20)
+				for (let x = 30; x < layout.width && !cloud; x += 20) {
 					world.inspect.robots.heads.length = 0;
 					tap(x, y);
 					if (sky.raining()) cloud = [x, y];
@@ -368,11 +368,11 @@ export async function runChecks() {
 				return count;
 			};
 			run(0.5);
-			const behind = facePixels(house.foot - 40);
-			const inFront = facePixels(house.foot + 12);
+			const behind = facePixels(house.foot - 20);
+			const inFront = facePixels(house.foot + 6);
 			check(
 				"a building hides who is behind it, not who is in front",
-				inFront > 220 && behind < inFront * 0.25,
+				inFront > 35 && behind < inFront * 0.25,
 				`${behind} and ${inFront} pixels of face`,
 			);
 			const { depth } = scene;
@@ -390,7 +390,7 @@ export async function runChecks() {
 				? "tall"
 				: "wide";
 			if (shape !== kind) return write(`SKIP ${kind}: links need its shape`);
-			for (const offset of kind === "wide" ? [-600, 0, 600] : [0]) {
+			for (const offset of kind === "wide" ? [-300, 0, 300] : [0]) {
 				world.pan(offset);
 				run(1);
 				const box = stage.getBoundingClientRect();
@@ -426,9 +426,9 @@ export async function runChecks() {
 					];
 					return (
 						post !== undefined &&
-						from > post.x + slide - 8 &&
-						to < post.x + post.width + slide + 8 &&
-						(top - box.top) / scale > post.y - 8 &&
+						from > post.x + slide - 4 &&
+						to < post.x + post.width + slide + 4 &&
+						(top - box.top) / scale > post.y - 4 &&
 						(bottom - box.top) / scale < post.y + post.height
 					);
 				});
@@ -439,17 +439,16 @@ export async function runChecks() {
 			if (kind !== "wide") return;
 			const context = canvas.getContext("2d");
 			if (!context) return;
-			for (const offset of [-636, 636]) {
+			for (const offset of [-318, 318]) {
 				world.pan(offset);
 				run(2);
-				// A cut shows up as a column where nearly every row jumps at once.
-				const reach = 120;
+				const reach = 60;
 				const from = offset < 0 ? canvas.width - reach : 0;
-				const { data } = context.getImageData(from, 0, reach, 360);
+				const { data } = context.getImageData(from, 0, reach, 180);
 				let worst = 0;
 				for (let x = 1; x < reach; x++) {
 					let jumps = 0;
-					for (let y = 0; y < 360; y++) {
+					for (let y = 0; y < 180; y++) {
 						const [here, before] = [
 							(y * reach + x) * 4,
 							(y * reach + x - 1) * 4,
@@ -465,8 +464,8 @@ export async function runChecks() {
 				}
 				check(
 					`no visible cut at the edge at ${offset}`,
-					worst < 90,
-					`${worst} of 360 rows jump`,
+					worst < 45,
+					`${worst} of 180 rows jump`,
 				);
 			}
 		},
@@ -474,7 +473,7 @@ export async function runChecks() {
 			const context = canvas.getContext("2d");
 			if (!context) return;
 			world.inspect.residents.bruhs.length = 0;
-			for (const offset of kind === "wide" ? [-636, 636] : [0]) {
+			for (const offset of kind === "wide" ? [-318, 318] : [0]) {
 				world.pan(offset);
 				run(2);
 				const { scene, scenery } = world.inspect;

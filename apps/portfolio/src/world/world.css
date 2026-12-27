@@ -61,8 +61,8 @@ body:has(.world) {
 	position: relative;
 	overflow: hidden;
 	container-type: inline-size;
-	width: max(100%, calc(max(100svh, 640px) * 3840 / 1280));
-	aspect-ratio: 3840 / 1280;
+	width: max(100%, calc(max(100svh, 640px) * 1920 / 640));
+	aspect-ratio: 1920 / 640;
 	touch-action: manipulation;
 }
 .world .stage {
@@ -452,7 +452,7 @@ html[data-light="night"] .world .orb {
 	}
 	.world .scene {
 		width: 100%;
-		aspect-ratio: 768 / 3240;
+		aspect-ratio: 384 / 1620;
 	}
 	.world .scene::after {
 		content: "";

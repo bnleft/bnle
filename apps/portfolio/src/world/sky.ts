@@ -85,14 +85,14 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 	const farSpecs: readonly (readonly [number, number, number, boolean])[] =
 		wideScene
 			? [
-					[0, 180, 1, false],
-					[1, 1320, 1, false],
-					[2, 2380, 1, false],
-					[1, 3140, 1, true],
+					[0, 90, 1, false],
+					[1, 660, 1, false],
+					[2, 1190, 1, false],
+					[1, 1570, 1, true],
 				]
 			: [
-					[0, 24, 1, false],
-					[2, 460, 1, false],
+					[0, 12, 1, false],
+					[2, 230, 1, false],
 				];
 
 	let lastTintKey = "";
@@ -176,17 +176,17 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		const h = rawClouds[kind].h;
 		return {
 			kind,
-			x: ((i + 0.35) / farCloudCount) * width + (rng() - 0.5) * 90,
-			y: horizon - h * 0.86 + (i % 2) * 8,
+			x: ((i + 0.35) / farCloudCount) * width + (rng() - 0.5) * 45,
+			y: horizon - h * 0.86 + (i % 2) * 4,
 			w,
 			h,
-			speed: 1.2 + (i % 2) * 0.4,
+			speed: 0.6 + (i % 2) * 0.2,
 			flip: i % 2 === 1,
 			far: true,
 		};
 	});
 
-	// Drifting mid-sky painted cumulus clouds (exact 1:1 shared pixel grid; tap to rain, 3x to rain bruhs!)
+	// Drifting mid-sky painted cumulus clouds (exact 1:1 native pixel grid; tap to rain, 3x to rain bruhs!)
 	const cloudCount = wideScene ? 12 : 5;
 	const clouds: Cloud[] = Array.from({ length: cloudCount }, (_, i) => {
 		const kind = i % 4;
@@ -195,12 +195,11 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		return {
 			kind,
 			x:
-				(((i + 0.4) / cloudCount) * width + (rng() - 0.5) * 140 + width) %
-				width,
+				(((i + 0.4) / cloudCount) * width + (rng() - 0.5) * 70 + width) % width,
 			y: horizon * (0.1 + rng() * 0.52),
 			w,
 			h,
-			speed: 2.8 + (i % 3) * 1.1,
+			speed: 1.4 + (i % 3) * 0.55,
 			flip: rng() > 0.5,
 		};
 	});
@@ -271,10 +270,10 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		for (const { x, y, beat } of stars) {
 			const twinkle = Math.sin(scene.time * 1.5 + beat) * 0.5 + 0.5;
 			target.globalAlpha = twinkle * strength;
-			brush.rect(x, y, 2, 2, "#fff");
+			brush.rect(x, y, 1, 1, "#fff");
 			if (twinkle > 0.94) {
-				brush.rect(x - 2, y, 6, 2, "#fff");
-				brush.rect(x, y - 2, 2, 6, "#fff");
+				brush.rect(x - 1, y, 3, 1, "#fff");
+				brush.rect(x, y - 1, 1, 3, "#fff");
 			}
 		}
 		target.globalAlpha = 1;
@@ -377,9 +376,9 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 
 	/** Pre-rendered 32-bit Bayer-dithered pixel-art sun & moon discs so the hero orb matches our painted clouds. */
 	const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-	const bayer2 = (px: number, py: number) =>
-		BAYER[(((py >> 1) & 3) << 2) | ((px >> 1) & 3)] / 16;
-	const orbPad = 4;
+	const bayer1 = (px: number, py: number) =>
+		BAYER[((py & 3) << 2) | (px & 3)] / 16;
+	const orbPad = 2;
 	const orbSize = (Math.ceil(radius) + orbPad) * 2;
 	const orbCenter = orbSize >> 1;
 
@@ -395,14 +394,13 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			[0.48, 0.58, 0.09],
 			[-0.64, -0.2, 0.07],
 		] as const;
-		const pxStep = 2;
-		for (let py = 0; py < orbSize; py += pxStep) {
-			for (let px = 0; px < orbSize; px += pxStep) {
+		for (let py = 0; py < orbSize; py++) {
+			for (let px = 0; px < orbSize; px++) {
 				const dx = (px + 0.5 - orbCenter) / radius;
 				const dy = (py + 0.5 - orbCenter) / radius;
 				const dist = Math.hypot(dx, dy);
 				if (dist > 1.015) continue;
-				const dit = (bayer2(px, py) - 0.5) * 0.16;
+				const dit = (bayer1(px, py) - 0.5) * 0.16;
 				const shade = dx * 0.42 + dy * 0.82 + dit;
 				let rgb: RGB;
 				if (!isMoon) {
@@ -446,15 +444,11 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 						}
 					}
 				}
-				for (let oy = 0; oy < pxStep && py + oy < orbSize; oy++) {
-					for (let ox = 0; ox < pxStep && px + ox < orbSize; ox++) {
-						const idx = ((py + oy) * orbSize + (px + ox)) * 4;
-						d[idx] = rgb[0];
-						d[idx + 1] = rgb[1];
-						d[idx + 2] = rgb[2];
-						d[idx + 3] = 255;
-					}
-				}
+				const idx = (py * orbSize + px) * 4;
+				d[idx] = rgb[0];
+				d[idx + 1] = rgb[1];
+				d[idx + 2] = rgb[2];
+				d[idx + 3] = 255;
 			}
 		}
 		layer.putImageData(img, 0, 0);
@@ -470,13 +464,13 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		const asleep = idle > BORED && !hurrying;
 		const x = layout.sun.x / 2 + sunSlide();
 		const y =
-			sunHeight(layout, scene.sky.altitude) + Math.sin(scene.time * 0.6) * 2;
+			sunHeight(layout, scene.sky.altitude) + Math.sin(scene.time * 0.6);
 
 		const { pointer } = scene;
 		const [towardX, towardY] =
 			pointer.x > 0 ? [pointer.x - x, pointer.y - horizon] : [0, 0];
 		const distance = Math.hypot(towardX, towardY) || 1;
-		const pull = asleep ? 0 : Math.min(1, distance / 260);
+		const pull = asleep ? 0 : Math.min(1, distance / 130);
 		const follow = Math.min(1, seconds * 4);
 		lookX += ((towardX / distance) * pull * radius * 0.13 - lookX) * follow;
 		lookY += ((towardY / distance) * pull * radius * 0.09 - lookY) * follow;
@@ -516,9 +510,9 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			const ey = y - radius * 0.257 + lookY;
 			brush.ellipse(
 				ex,
-				ey + 1.5,
+				ey + 1,
 				radius * 0.152,
-				eyeHeight + 0.8,
+				eyeHeight + 0.5,
 				moon ? "#8d96be" : "#cf8e2c",
 				horizon,
 			);
@@ -526,10 +520,10 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		}
 		const mx = x + radius * 0.02 + lookX * 0.5;
 		const my = y + radius * 0.26 + lookY * 0.5;
-		const mh = Math.max(1.2, radius * 0.064);
+		const mh = Math.max(0.8, radius * 0.064);
 		brush.ellipse(
 			mx,
-			my + 1.4,
+			my + 1,
 			radius * 0.4,
 			mh,
 			moon ? "#8e506a" : "#c7443a",
@@ -562,7 +556,7 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 			const dh = Math.round(item.h * scale);
 			const dx = Math.round(fx + slide);
 			if (dx + dw < scene.left || dx > scene.right) continue;
-			const dy = horizon - dh + 8;
+			const dy = horizon - dh + 4;
 			if (flip) {
 				target.save();
 				target.translate(dx + dw, dy);
@@ -618,25 +612,25 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 				raining -= seconds;
 				for (let i = 0; i < 5; i++) {
 					rain.push({
-						x: rainX + random(-68, 68),
-						y: horizon * 0.35 + random(0, 16),
+						x: rainX + random(-34, 34),
+						y: horizon * 0.35 + random(0, 8),
 						floor: random(
-							horizon + 8,
-							Math.min(scene.height - 8, horizon + 350),
+							horizon + 4,
+							Math.min(scene.height - 4, horizon + 175),
 						),
-						speed: random(300, 420),
+						speed: random(150, 210),
 					});
 				}
 			}
 			for (let i = rain.length - 1; i >= 0; i--) {
 				const drop = rain[i];
 				drop.y += drop.speed * seconds;
-				brush.rect(drop.x, drop.y, 2, 6, "#b9dcff");
+				brush.rect(drop.x, drop.y, 1, 3, "#b9dcff");
 				if (drop.y < drop.floor) continue;
 				const x = drop.x - depth.shift(drop.floor * 2, scene.camera);
 				if (terrain.isWater(x, drop.floor))
-					terrain.ripple(x, drop.floor, 1.1, 3);
-				else brush.rect(drop.x - 2, drop.floor, 6, 2, "#dff0ff");
+					terrain.ripple(x, drop.floor, 1.1, 2);
+				else brush.rect(drop.x - 1, drop.floor, 3, 1, "#dff0ff");
 				rain.splice(i, 1);
 			}
 		},

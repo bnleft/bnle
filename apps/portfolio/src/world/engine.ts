@@ -154,8 +154,8 @@ export async function startWorld({
 				sparks.push({
 					x: x + brush.offset,
 					y,
-					speedX: random(-32, 32),
-					speedY: -random(24, 76) * lift,
+					speedX: random(-16, 16),
+					speedY: -random(12, 38) * lift,
 					left: random(0.4, 0.9),
 					color,
 				});
@@ -333,7 +333,7 @@ export async function startWorld({
 		for (let i = sparks.length - 1; i >= 0; i--) {
 			const spark = sparks[i];
 			spark.left -= seconds;
-			if (!spark.star) spark.speedY += 180 * seconds;
+			if (!spark.star) spark.speedY += 90 * seconds;
 			spark.x += spark.speedX * seconds;
 			spark.y += spark.speedY * seconds;
 			if (spark.left < 0) sparks.splice(i, 1);
@@ -341,14 +341,14 @@ export async function startWorld({
 				for (let tail = 0; tail < 14; tail++)
 					brush.faded((1 - tail / 14) * spark.left, () =>
 						brush.rect(
-							spark.x + tail * 3.5,
-							spark.y - tail * 0.8,
-							4,
+							spark.x + tail * 1.8,
+							spark.y - tail * 0.4,
 							2,
+							1,
 							"#fff",
 						),
 					);
-			} else brush.rect(spark.x, spark.y, 2, 2, spark.color);
+			} else brush.rect(spark.x, spark.y, 1, 1, spark.color);
 		}
 	}
 
@@ -472,23 +472,23 @@ export async function startWorld({
 			x,
 			y,
 			residents.middleOf,
-			Math.max(52, finger),
+			Math.max(26, finger),
 		);
 		if (bruh) {
 			const { x: middle, y: center, radius } = residents.middleOf(bruh);
-			return pokeBruh(bruh, middle, center - radius * 2 - 8);
+			return pokeBruh(bruh, middle, center - radius * 2 - 4);
 		}
 		const robot = nearest(
 			robots.heads,
 			x,
 			y,
 			(head) => head,
-			Math.max(68, finger),
+			Math.max(34, finger),
 		);
 		if (robot)
 			return scene.say(
 				robot.x,
-				robot.y - 76 * robot.size,
+				robot.y - 38 * robot.size,
 				pick(robotTalk[robot.kind]),
 			);
 
@@ -511,8 +511,8 @@ export async function startWorld({
 				sparks.push({
 					x: column,
 					y: row,
-					speedX: -300,
-					speedY: 68,
+					speedX: -150,
+					speedY: 34,
 					left: 0.9,
 					color: "#fff",
 					star: true,
@@ -520,10 +520,10 @@ export async function startWorld({
 			return;
 		}
 		if (terrain.isWaterIndex(index, thing)) {
-			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 8);
+			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 4);
 			return scene.sparkle(column, row, "#d8f4ec", 11);
 		}
-		terrain.dig(column, row, kind === "wide" ? 18 : 15, scene.camera);
+		terrain.dig(column, row, kind === "wide" ? 9 : 8, scene.camera);
 		scenery.digAt(x, y);
 	}
 
@@ -571,8 +571,8 @@ export async function startWorld({
 					Math.min(0.55, moved * 0.03),
 					2,
 				);
-			if (mouse && event.buttons && moved > 4 && !onControl(event))
-				terrain.dig(pointer.x, pointer.y, 7, scene.camera);
+			if (mouse && event.buttons && moved > 2 && !onControl(event))
+				terrain.dig(pointer.x, pointer.y, 4, scene.camera);
 		},
 		{ signal },
 	);
@@ -683,7 +683,7 @@ export async function startWorld({
 			sky,
 			terrain,
 			foreground,
-			tap: (x: number, y: number) => tap(x, y, 44),
+			tap: (x: number, y: number) => tap(x, y, 22),
 			tip,
 			drawEverything(on: boolean) {
 				everything = on;

@@ -72,7 +72,7 @@ for (const kind of kinds) {
 	const [width, height] = [layout.width / 2, layout.height / 2];
 
 	test(`${kind}: signs keep clear of each other and of the signpost, wherever the view is`, () => {
-		for (const camera of kind === "wide" ? [-860, 0, 860] : [-24, 0, 24]) {
+		for (const camera of kind === "wide" ? [-430, 0, 430] : [-12, 0, 12]) {
 			const boxes = [...signs(kind, camera), signpost(kind, camera)];
 			boxes.forEach((a, i) => {
 				for (const b of boxes.slice(i + 1))

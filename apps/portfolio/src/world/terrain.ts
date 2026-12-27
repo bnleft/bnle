@@ -128,13 +128,12 @@ function ellipseSdf(x: number, y: number, [cx, cy, rx, ry]: Blob) {
 	return (d - 1) * Math.min(rx, ry);
 }
 
-/** Smooth-union SDF of an island's lobes with multi-octave rocky coastline perturbation. */
+/** Smooth-union SDF of an island's lobes with multi-octave rocky coastline perturbation (native 1x). */
 function islandSdf(island: Island, x: number, y: number) {
 	let d = Number.POSITIVE_INFINITY;
-	for (const blob of island.blobs) d = smin(d, ellipseSdf(x, y, blob), 28);
-	// Multi-octave organic capes, coves, and headlands (eliminates smooth oval silhouettes)
-	const w1 = (noise2(x * 0.015 + 3.1, y * 0.016 + 1.7) - 0.5) * 24;
-	const w2 = (noise2(x * 0.045 + 7.4, y * 0.045 + 2.3) - 0.5) * 9;
+	for (const blob of island.blobs) d = smin(d, ellipseSdf(x, y, blob), 14);
+	const w1 = (noise2(x * 0.03 + 3.1, y * 0.032 + 1.7) - 0.5) * 12;
+	const w2 = (noise2(x * 0.09 + 7.4, y * 0.09 + 2.3) - 0.5) * 4.5;
 	return d + w1 + w2;
 }
 
@@ -224,10 +223,10 @@ export async function createTerrain(
 	const islandBounds = map.islands.map((island) => {
 		let [minX, minY, maxX, maxY] = [width, height, 0, 0];
 		for (const [cx, cy, rx, ry] of island.blobs) {
-			minX = Math.min(minX, cx - rx - 76);
-			maxX = Math.max(maxX, cx + rx + 76);
-			minY = Math.min(minY, cy - ry - 76);
-			maxY = Math.max(maxY, cy + ry + island.cliff + 76);
+			minX = Math.min(minX, cx - rx - 38);
+			maxX = Math.max(maxX, cx + rx + 38);
+			minY = Math.min(minY, cy - ry - 38);
+			maxY = Math.max(maxY, cy + ry + island.cliff + 38);
 		}
 		return {
 			island,
@@ -244,8 +243,8 @@ export async function createTerrain(
 		const row = y * width;
 		for (let x = 0; x < width; x++) {
 			const swell =
-				Math.sin(x * 0.012 + y * 0.09) * 0.035 +
-				(noise2(x * 0.018, y * 0.06) - 0.5) * 0.05;
+				Math.sin(x * 0.024 + y * 0.18) * 0.035 +
+				(noise2(x * 0.036, y * 0.12) - 0.5) * 0.05;
 			const mix = Math.max(
 				0,
 				Math.min(1, t + swell + (bayer(x, y) - 0.5) * 0.05),
@@ -306,11 +305,10 @@ export async function createTerrain(
 				let distWater = dTop;
 				if (cliff > 0 && baseRow >= 0 && y > baseRow) {
 					if (style === "floating") {
-						// Floating sky-island casts an oval shadow on the sunlit ocean below
 						const [fcx, fcy, frx] = island.blobs[0];
 						const sd = Math.hypot(
 							(x - fcx) / (frx * 0.8),
-							(y - (fcy + cliff + 58)) / 26,
+							(y - (fcy + cliff + 29)) / 13,
 						);
 						if (sd < 1 && material[row + x] === WATER) {
 							const cur = groundBase[row + x];
@@ -328,13 +326,13 @@ export async function createTerrain(
 					else continue;
 				}
 				if (material[row + x] !== WATER) continue;
-				if (distWater < 48) {
-					const sh = 1 - distWater / 48;
+				if (distWater < 24) {
+					const sh = 1 - distWater / 24;
 					const dit = sh + (bayer(x, y) - 0.5) * 0.14;
-					const foamW = 5.2 + Math.sin(x * 0.11 + y * 0.07) * 1.8;
+					const foamW = 2.6 + Math.sin(x * 0.22 + y * 0.14) * 0.9;
 					if (distWater < foamW) {
-						groundBase[row + x] = distWater < 2.6 ? C.foamBright : C.foamMid;
-						if ((x & 7) === 0 && distWater < 3.2)
+						groundBase[row + x] = distWater < 1.3 ? C.foamBright : C.foamMid;
+						if ((x & 3) === 0 && distWater < 1.6)
 							foamSpots.push({ x, y, phase: hash2(x, y) * 6.28 });
 					} else if (dit > 0.25) {
 						const cur = groundBase[row + x];
@@ -360,13 +358,13 @@ export async function createTerrain(
 					if (rim < 0) continue;
 					const span = Math.max(1, rim - topStart[x - minX]);
 					const colH = Math.round(
-						cliff * 0.84 * (0.76 + 0.24 * Math.min(1, span / 28)),
+						cliff * 0.84 * (0.76 + 0.24 * Math.min(1, span / 14)),
 					);
 					for (let dy = 1; dy <= colH; dy++) {
 						const y = rim + dy;
 						if (y >= height) break;
 						const i = y * width + x;
-						groundBase[i] = dy > colH - 4 ? C.cliffDark : C.cliffBack;
+						groundBase[i] = dy > colH - 2 ? C.cliffDark : C.cliffBack;
 						material[i] = SOLID;
 					}
 				}
@@ -382,7 +380,7 @@ export async function createTerrain(
 				if (d > 0) continue;
 				const i = row + x;
 				if (style === "beach") {
-					const wet = Math.max(0, 1 + d / 16);
+					const wet = Math.max(0, 1 + d / 8);
 					const base = sampleTile(texSand, x, y);
 					groundBase[i] = wet > 0.05 ? shadePack(base, 1 - wet * 0.16) : base;
 					material[i] = SAND;
@@ -392,12 +390,11 @@ export async function createTerrain(
 				const lx = x - minX;
 				const ly = y - minY;
 				const nearNorthCoast =
-					(ly >= 2 && sdfGrid[(ly - 2) * bw + lx] > 0) ||
-					(lx >= 2 && sdfGrid[ly * bw + lx - 2] > 0) ||
-					(lx + 2 < bw && sdfGrid[ly * bw + lx + 2] > 0);
-				if (nearNorthCoast && y < rim - 2) {
-					// Soft rocky-pebble & mossy coastal bank rim instead of a harsh dark outline
-					const pebble = noise2(x * 0.14, y * 0.14);
+					(ly >= 1 && sdfGrid[(ly - 1) * bw + lx] > 0) ||
+					(lx >= 1 && sdfGrid[ly * bw + lx - 1] > 0) ||
+					(lx + 1 < bw && sdfGrid[ly * bw + lx + 1] > 0);
+				if (nearNorthCoast && y < rim - 1) {
+					const pebble = noise2(x * 0.28, y * 0.28);
 					groundBase[i] =
 						pebble > 0.6
 							? pack(132, 126, 102)
@@ -408,33 +405,30 @@ export async function createTerrain(
 					continue;
 				}
 				const nearCoastSoft =
-					(ly >= 5 && sdfGrid[(ly - 5) * bw + lx] > 0) ||
-					(lx >= 5 && sdfGrid[ly * bw + lx - 5] > 0) ||
-					(lx + 5 < bw && sdfGrid[ly * bw + lx + 5] > 0);
-				// Blend hand-painted sunlit meadow grass & rich shaded highland grass organically
+					(ly >= 3 && sdfGrid[(ly - 3) * bw + lx] > 0) ||
+					(lx >= 3 && sdfGrid[ly * bw + lx - 3] > 0) ||
+					(lx + 3 < bw && sdfGrid[ly * bw + lx + 3] > 0);
 				let hillWeight = 0;
 				for (const hill of hills) {
 					const hd = ellipseSdf(x, y, hill);
-					if (hd < 28)
+					if (hd < 14)
 						hillWeight = Math.max(
 							hillWeight,
-							Math.max(0, 1 - Math.max(0, hd) / 28),
+							Math.max(0, 1 - Math.max(0, hd) / 14),
 						);
 				}
-				const dapple = noise2(x * 0.014, y * 0.014);
+				const dapple = noise2(x * 0.028, y * 0.028);
 				const gLit = sampleTile(texGrass, x, y);
 				const gDeep = sampleTile(texHill, x, y);
-				// Hills get warm sunlit meadow grass; lower valleys mix richer emerald shade
 				const shadeMix = Math.max(
 					0,
 					Math.min(1, (1 - hillWeight) * 0.55 * (1 - dapple * 0.65)),
 				);
 				let col = lerpPack(gLit, gDeep, shadeMix);
-				// Subtle sunlit rim boost on elevated hilltops & gentle shading near shoreline edges
 				if (hillWeight > 0.35)
 					col = shadePack(col, 1 + (hillWeight - 0.35) * 0.12, 0.25);
-				if (nearCoastSoft && y < rim - 2) col = shadePack(col, 0.86);
-				const nearSouth = Math.max(0, 1 - Math.max(0, rim - y) / 10);
+				if (nearCoastSoft && y < rim - 1) col = shadePack(col, 0.86);
+				const nearSouth = Math.max(0, 1 - Math.max(0, rim - y) / 5);
 				if (nearSouth > 0) col = shadePack(col, 1 - nearSouth * 0.12);
 				groundBase[i] = col;
 				material[i] = GRASS;
@@ -450,7 +444,7 @@ export async function createTerrain(
 		for (let s = 0; s < road.length - 1; s++) {
 			const [ax, ay, aw] = road[s];
 			const [bx, by, bw] = road[s + 1];
-			const pad = Math.max(aw, bw) + 10;
+			const pad = Math.max(aw, bw) + 5;
 			const minX = Math.max(0, Math.floor(Math.min(ax, bx) - pad));
 			const maxX = Math.min(width - 1, Math.ceil(Math.max(ax, bx) + pad));
 			const minY = Math.max(horizon, Math.floor(Math.min(ay, by) - pad));
@@ -461,7 +455,7 @@ export async function createTerrain(
 					if (material[row + x] !== GRASS) continue;
 					const { dist, t } = segmentDist(x, y, ax, ay, bx, by);
 					const halfW = aw + (bw - aw) * t;
-					const edgeNoise = (noise2(x * 0.12, y * 0.12) - 0.5) * 7;
+					const edgeNoise = (noise2(x * 0.24, y * 0.24) - 0.5) * 3.5;
 					const dd = dist + edgeNoise;
 					if (dd > halfW) continue;
 					const roadCol = sampleTile(texRoad, x, y);
@@ -505,38 +499,33 @@ export async function createTerrain(
 
 	for (const { island, minX, maxX, topRim } of cliffRuns) {
 		if (island.style === "floating") {
-			// Vine-draped floating-island spire underneath Bloxed sky-island!
-			const [fcx, fcy, frx] = island.blobs[0];
+			// Exact 1:1 native pixel floating-island spire underneath Bloxed sky-island!
+			const [fcx, fcy] = island.blobs[0];
 			const [, , sw, sh] = art.sprites.float_root;
-			const dw = Math.round(frx * 2.22);
-			const dh = Math.round((dw / sw) * sh);
 			drawAtlas(
 				groundSurface,
 				"float_root",
-				Math.round(fcx - dw / 2),
-				Math.round(fcy - 2 - dh * 0.2),
-				dw,
-				dh,
+				Math.round(fcx - sw / 2),
+				Math.round(fcy - 1 - sh * 0.2),
+				sw,
+				sh,
 			);
 			continue;
 		}
-		// Find active horizontal span where this island has a rim
 		let startX = minX;
 		while (startX <= maxX && topRim[startX - minX] < 0) startX++;
 		let endX = maxX;
 		while (endX >= minX && topRim[endX - minX] < 0) endX--;
-		if (endX <= startX + 20) continue;
+		if (endX <= startX + 10) continue;
 
-		// Walk along the southern cliff rim with a smoothed contour and generous overlap so curved cliffs stay seamless
-		const targetRockH = island.cliff;
-		const targetH = Math.round(targetRockH / 0.68);
+		// Stamp cliffs strictly at 1:1 native atlas resolution (zero fractional scaling, zero mixels!).
 		const span = endX - startX;
-		const step = Math.max(58, Math.min(92, Math.round(targetH * 0.56)));
+		const step = 36;
 		const count = Math.max(2, Math.ceil(span / step));
 		const smoothRimAt = (cx: number) => {
 			let sum = 0;
 			let n = 0;
-			for (let dx = -12; dx <= 12; dx += 3) {
+			for (let dx = -6; dx <= 6; dx += 2) {
 				const idx = Math.max(0, Math.min(maxX - minX, cx + dx - minX));
 				const r = topRim[idx];
 				if (r >= 0) {
@@ -548,7 +537,7 @@ export async function createTerrain(
 		};
 		for (let k = 0; k <= count; k++) {
 			const frac = k / count;
-			const cx = Math.round(startX + 20 + frac * Math.max(1, span - 40));
+			const cx = Math.round(startX + 10 + frac * Math.max(1, span - 20));
 			const rim = smoothRimAt(cx);
 			if (rim < 0) continue;
 			const sprite: SpriteName =
@@ -560,17 +549,14 @@ export async function createTerrain(
 							? "cliff_m1"
 							: "cliff_m2";
 			const [, , sw, sh] = art.sprites[sprite];
-			const scale = targetH / sh;
-			const dw = Math.round(sw * scale);
-			const dh = Math.round(sh * scale);
-			const dy = Math.round(rim - dh * 0.27);
+			const dy = Math.round(rim - sh * 0.27);
 			drawAtlas(
 				groundSurface,
 				sprite,
-				Math.round(cx - dw / 2),
+				Math.round(cx - sw / 2),
 				dy,
-				dw,
-				dh,
+				sw,
+				sh,
 				sprite !== "cliff_l" && sprite !== "cliff_r" && k % 3 === 0,
 			);
 		}
@@ -634,20 +620,18 @@ export async function createTerrain(
 						? Math.max(bridge.deckHalf * 3.2, (dw / sw) * sh * 0.8)
 						: Math.max(bridge.deckHalf * 3.8, (dw / sw) * sh * 0.92),
 				);
-		// Split bridge sprite cleanly at the walkway deck line so characters walk behind the front railing!
 		const splitRatio = bridge.kind === "rope" ? 0.56 : 0.58;
-		const splitSrcY = Math.round((sh * splitRatio) / 2) * 2;
-		const splitDstY = Math.round((dh * splitRatio) / 2) * 2;
+		const splitSrcY = Math.round(sh * splitRatio);
+		const splitDstY = Math.round(dh * splitRatio);
 
-		// Soft rocky/timber bridge abutment pads on both banks so the bridge blends into the road
 		for (const [ex, ey] of [bridge.from, bridge.to] as const) {
 			groundSurface.save();
 			groundSurface.fillStyle = "rgba(116, 86, 56, 0.55)";
 			groundSurface.beginPath();
 			groundSurface.ellipse(
 				ex,
-				ey + 2,
-				24,
+				ey + 1,
+				12,
 				bridge.deckHalf * 0.9,
 				0,
 				0,
@@ -656,12 +640,11 @@ export async function createTerrain(
 			groundSurface.fill();
 			groundSurface.restore();
 		}
-		// Cast soft water shadow under bridge + draw back handrail & plank deck onto groundSurface
 		groundSurface.save();
 		groundSurface.translate(Math.round(midX), Math.round(midY));
 		if (!level) groundSurface.rotate(angle);
 		groundSurface.fillStyle = "rgba(18, 28, 56, 0.28)";
-		groundSurface.fillRect(-dw / 2 + 12, -dh * 0.1, dw - 24, dh * 0.58);
+		groundSurface.fillRect(-dw / 2 + 6, -dh * 0.1, dw - 12, dh * 0.58);
 		groundSurface.imageSmoothingEnabled = false;
 		groundSurface.drawImage(
 			art.atlas,
@@ -676,8 +659,7 @@ export async function createTerrain(
 		);
 		groundSurface.restore();
 
-		// Mark bridge footprint (back rail + deck + front rail) SOLID so foam & ripples never bleed onto wood!
-		const deckSteps = Math.max(12, Math.round(span / 4));
+		const deckSteps = Math.max(12, Math.round(span / 2));
 		const padTop = Math.round(dh * 0.52);
 		const padBot = Math.round(dh * 0.52);
 		for (let i = 0; i <= deckSteps; i++) {
@@ -686,14 +668,13 @@ export async function createTerrain(
 			const py = Math.round(ay + dy * t);
 			for (let ry = py - padTop; ry <= py + padBot; ry++) {
 				if (ry < horizon || ry >= height) continue;
-				for (let rx = px - 12; rx <= px + 12; rx++) {
+				for (let rx = px - 6; rx <= px + 6; rx++) {
 					if (rx >= 0 && rx < width) material[ry * width + rx] = SOLID;
 				}
 			}
 		}
 
-		// Render front shaded handrail into an independent Y-sorted foreground Thing!
-		const pad = level ? 2 : Math.ceil(Math.hypot(dw, dh) / 2) + 8;
+		const pad = level ? 1 : Math.ceil(Math.hypot(dw, dh) / 2) + 4;
 		const minX = Math.max(0, Math.floor(level ? midX - dw / 2 : midX - pad));
 		const maxX = Math.min(
 			width - 1,
@@ -709,7 +690,7 @@ export async function createTerrain(
 		);
 		const fw = maxX - minX + 1;
 		const fh = maxY - minY + 1;
-		const frontFoot = (Math.max(ay, by) + bridge.deckHalf + 8) * 2;
+		const frontFoot = (Math.max(ay, by) + bridge.deckHalf + 4) * 2;
 		pushThing(`bridgeRail_${bi}`, minX, minY, fw, fh, frontFoot, (ctx) => {
 			ctx.save();
 			ctx.imageSmoothingEnabled = false;
@@ -774,9 +755,9 @@ export async function createTerrain(
 			groundSurface.beginPath();
 			groundSurface.ellipse(
 				prop.x,
-				prop.y + 3,
+				prop.y + 1.5,
 				dw * (isTree ? 0.18 : 0.4),
-				Math.max(5, Math.min(isTree ? 10 : 18, dh * 0.08)),
+				Math.max(2.5, Math.min(isTree ? 5 : 9, dh * 0.08)),
 				0,
 				0,
 				Math.PI * 2,
@@ -813,8 +794,7 @@ export async function createTerrain(
 			const c = bakedU32[i];
 			const r = c & 255;
 			const b = (c >> 16) & 255;
-			// Horizon islands stay non-walkable distant backdrop; warm rock/wood/green cliffs are SOLID
-			if (i > (horizon + 48) * width && r + 14 >= b) material[i] = SOLID;
+			if (i > (horizon + 24) * width && r + 14 >= b) material[i] = SOLID;
 		}
 	}
 	groundColors.set(bakedU32);
@@ -825,11 +805,11 @@ export async function createTerrain(
 	const liveFoam = foamSpots.filter(
 		(f) =>
 			f.y >= horizon &&
-			f.y + 2 < height &&
+			f.y + 1 < height &&
 			material[f.y * width + f.x] === WATER &&
-			material[(f.y + 2) * width + f.x] === WATER &&
-			material[f.y * width + Math.max(0, f.x - 3)] === WATER &&
-			material[f.y * width + Math.min(width - 1, f.x + 3)] === WATER,
+			material[(f.y + 1) * width + f.x] === WATER &&
+			material[f.y * width + Math.max(0, f.x - 2)] === WATER &&
+			material[f.y * width + Math.min(width - 1, f.x + 2)] === WATER,
 	);
 	foamSpots.length = 0;
 	foamSpots.push(...liveFoam);
@@ -837,8 +817,8 @@ export async function createTerrain(
 	// Collect water & grass lists for fast random splash / firefly lookup
 	const waterSample: number[] = [];
 	const grassSample: number[] = [];
-	for (let y = horizon + 4; y < height - 4; y += 4) {
-		for (let x = 4; x < width - 4; x += 4) {
+	for (let y = horizon + 2; y < height - 2; y += 2) {
+		for (let x = 2; x < width - 2; x += 2) {
 			const i = y * width + x;
 			if (material[i] === WATER) waterSample.push(i);
 			else if (material[i] === GRASS) grassSample.push(i);
@@ -880,14 +860,14 @@ export async function createTerrain(
 		return undefined;
 	}
 
-	function ripple(x: number, y: number, strength = 1, radius = 3) {
+	function ripple(x: number, y: number, strength = 1, radius = 2) {
 		if (!isWater(x, y)) return;
 		if (ripples.length > 26) ripples.shift();
 		ripples.push({
 			x,
 			y,
-			radius: Math.max(4, radius * 2),
-			maxRadius: Math.min(84, 24 + strength * 14 + radius * 2),
+			radius: Math.max(2, radius),
+			maxRadius: Math.min(42, 12 + strength * 7 + radius),
 			strength: Math.min(6, strength),
 		});
 	}
@@ -901,11 +881,11 @@ export async function createTerrain(
 		if (pointer.over && pointer.y > horizon) {
 			const px = pointer.x - depth.shift(pointer.y * 2, camera);
 			if (isWater(px, pointer.y) && Math.random() < 0.08)
-				ripple(px, pointer.y, 0.55, 2);
+				ripple(px, pointer.y, 0.55, 1);
 		}
 		for (let i = ripples.length - 1; i >= 0; i--) {
 			const rp = ripples[i];
-			rp.radius += 1.45;
+			rp.radius += 0.75;
 			rp.strength *= 0.945;
 			if (rp.radius >= rp.maxRadius || rp.strength < 0.08) ripples.splice(i, 1);
 		}
@@ -918,9 +898,9 @@ export async function createTerrain(
 		camera: number,
 	) {
 		const { night, sunset } = currentMix;
-		const startRow = Math.max(horizon + 4, top);
+		const startRow = Math.max(horizon + 2, top);
 
-		// 1. Shimmering Sun / Moon specular reflection column dancing across the ocean!
+		// 1. Shimmering Sun / Moon specular reflection column (native 1x)
 		const sunColX = layout.sun.x / 2 + depth.shift(layout.horizon, camera);
 		const reflColor =
 			night > 0.5
@@ -929,28 +909,31 @@ export async function createTerrain(
 					? "rgba(255, 212, 136, 0.58)"
 					: "rgba(255, 250, 216, 0.42)";
 		target.fillStyle = reflColor;
-		const reflMaxY = Math.min(bottom, horizon + (wideScene ? 240 : 280));
-		for (let y = Math.ceil(startRow / 7) * 7; y < reflMaxY; y += 7) {
+		const reflMaxY = Math.min(bottom, horizon + (wideScene ? 120 : 140));
+		for (let y = Math.ceil(startRow / 3) * 3; y < reflMaxY; y += 3) {
 			const prog = (y - horizon) / Math.max(1, reflMaxY - horizon);
-			const halfSpread = 22 + prog * (wideScene ? 120 : 88);
+			const halfSpread = 11 + prog * (wideScene ? 60 : 44);
 			const slide = depth.shift(y * 2, camera);
 			for (let k = -2; k <= 2; k++) {
-				const wave = Math.sin(time * 2.1 + y * 0.14 + k * 2.1);
+				const wave = Math.sin(time * 2.1 + y * 0.28 + k * 2.1);
 				if (wave < -0.15) continue;
 				const cx = Math.round(
 					sunColX +
 						k * (halfSpread * 0.38) +
-						Math.sin(time * 1.5 + y * 0.08 + k) * 10,
+						Math.sin(time * 1.5 + y * 0.16 + k) * 5,
 				);
 				const mapX = cx - slide;
 				if (
-					mapX < 4 ||
-					mapX >= width - 20 ||
+					mapX < 2 ||
+					mapX >= width - 10 ||
 					material[y * width + mapX] !== WATER
 				)
 					continue;
-				const len = Math.round((1 - prog * 0.45) * (10 + (wave + 0.15) * 18));
-				target.fillRect(cx - (len >> 1), y, len, 2);
+				const len = Math.max(
+					2,
+					Math.round((1 - prog * 0.45) * (5 + (wave + 0.15) * 9)),
+				);
+				target.fillRect(cx - (len >> 1), y, len, 1);
 			}
 		}
 
@@ -961,26 +944,26 @@ export async function createTerrain(
 				: sunset > 0.4
 					? "rgba(255, 206, 148, 0.34)"
 					: "rgba(222, 248, 255, 0.34)";
-		for (let y = Math.ceil((startRow + 4) / 28) * 28; y < bottom; y += 28) {
+		for (let y = Math.ceil((startRow + 2) / 14) * 14; y < bottom; y += 14) {
 			const slide = depth.shift(y * 2, camera);
-			for (let x = Math.floor(left / 68) * 68; x < right; x += 68) {
+			for (let x = Math.floor(left / 34) * 34; x < right; x += 34) {
 				const h = hash2(x, y);
 				const breeze = windAt(x, time, width);
 				const px = Math.round(
 					x +
-						h * 42 +
-						Math.sin(time * 1.3 + y * 0.05 + h * 6) * (6 + breeze * 4),
+						h * 21 +
+						Math.sin(time * 1.3 + y * 0.1 + h * 6) * (3 + breeze * 2),
 				);
-				if (px < 4 || px >= width - 16 || material[y * width + px] !== WATER)
+				if (px < 2 || px >= width - 8 || material[y * width + px] !== WATER)
 					continue;
 				const shimmer = Math.sin(time * 2.0 + h * 18) + (breeze - 0.35) * 0.45;
 				if (shimmer < 0.25) continue;
-				const len = Math.round((6 + shimmer * 12) / 2) * 2;
-				target.fillRect(px + slide, y, len, 2);
+				const len = Math.max(2, Math.round(3 + shimmer * 6));
+				target.fillRect(px + slide, y, len, 1);
 			}
 		}
 
-		// 2b. Warm Bruhs fruit-ramp emissive water reflections below lit coastal windows, dock & firepit at dusk/night
+		// 2b. Warm Bruhs fruit-ramp emissive water reflections below lit coastal windows & firepit
 		const emissive = Math.max(night, sunset * 0.45);
 		if (emissive > 0.08) {
 			const lamps: readonly (readonly [number, number, number])[] = [
@@ -988,28 +971,24 @@ export async function createTerrain(
 				[layout.fire.at[0] / 2, layout.fire.at[1] / 2, 1.5] as const,
 			];
 			for (const [lx, ly, power] of lamps) {
-				if (lx < left - 60 || lx > right + 60) continue;
-				const baseStart = Math.max(startRow, Math.round(ly + 36));
-				const baseEnd = Math.min(bottom, Math.round(ly + 210));
+				if (lx < left - 30 || lx > right + 30) continue;
+				const baseStart = Math.max(startRow, Math.round(ly + 18));
+				const baseEnd = Math.min(bottom, Math.round(ly + 105));
 				if (baseEnd <= baseStart) continue;
-				for (let y = Math.ceil(baseStart / 6) * 6; y < baseEnd; y += 6) {
+				for (let y = Math.ceil(baseStart / 3) * 3; y < baseEnd; y += 3) {
 					const prog = (y - baseStart) / Math.max(1, baseEnd - baseStart);
-					const wave = Math.sin(time * 2.8 + y * 0.22 + lx * 0.05);
-					const wx = Math.round(lx + wave * (5 + prog * 7));
-					if (wx < 4 || wx >= width - 12 || material[y * width + wx] !== WATER)
+					const wave = Math.sin(time * 2.8 + y * 0.44 + lx * 0.1);
+					const wx = Math.round(lx + wave * (2.5 + prog * 3.5));
+					if (wx < 2 || wx >= width - 6 || material[y * width + wx] !== WATER)
 						continue;
 					const slide = depth.shift(y * 2, camera);
-					const len = Math.max(
-						4,
-						Math.round(((1 - prog * 0.65) * 14 * power) / 2) * 2,
-					);
+					const len = Math.max(2, Math.round((1 - prog * 0.65) * 7 * power));
 					const a = (1 - prog * 0.72) * emissive * (0.28 + 0.12 * wave);
-					// Bruhs durian-300 core & persimmon-400 outer water shimmer
 					target.fillStyle =
 						prog < 0.42
 							? `rgba(252, 242, 187, ${a.toFixed(2)})`
 							: `rgba(230, 151, 77, ${(a * 0.85).toFixed(2)})`;
-					target.fillRect(wx + slide - (len >> 1), y, len, 2);
+					target.fillRect(wx + slide - (len >> 1), y, len, 1);
 				}
 			}
 		}
@@ -1022,26 +1001,26 @@ export async function createTerrain(
 			if (f.y < top || f.y >= bottom || f.x < left || f.x >= right) continue;
 			const bob = Math.sin(time * 2.3 + f.phase);
 			if (bob < 0) continue;
-			const fy = Math.round(f.y + bob * 1.5);
+			const fy = Math.round(f.y + bob * 0.8);
 			if (!isWater(f.x, fy)) continue;
 			const slide = depth.shift(f.y * 2, camera);
-			target.fillRect(f.x + slide - 3, fy, 6 + Math.round(bob * 4), 2);
+			target.fillRect(f.x + slide - 1, fy, 3 + Math.round(bob * 2), 1);
 		}
 
-		// 4. Expanding crisp pixel water ripple rings
+		// 4. Expanding crisp native 1x pixel water ripple rings
 		for (const rp of ripples) {
-			if (rp.y < top - 40 || rp.y > bottom + 40) continue;
+			if (rp.y < top - 20 || rp.y > bottom + 20) continue;
 			const slide = depth.shift(rp.y * 2, camera);
 			const alpha = Math.min(0.8, rp.strength * 0.22);
 			target.fillStyle = `rgba(232, 252, 255, ${alpha.toFixed(2)})`;
 			const rx = rp.radius;
 			const ry = rp.radius * 0.42;
-			const dots = Math.max(12, Math.round(rx * 1.4));
+			const dots = Math.max(10, Math.round(rx * 2.2));
 			for (let d = 0; d < dots; d++) {
 				const a = (d / dots) * Math.PI * 2;
 				const px = Math.round(rp.x + Math.cos(a) * rx);
 				const py = Math.round(rp.y + Math.sin(a) * ry);
-				if (isWater(px, py)) target.fillRect(px + slide, py, 2, 2);
+				if (isWater(px, py)) target.fillRect(px + slide, py, 1, 1);
 			}
 		}
 	}
@@ -1070,7 +1049,7 @@ export async function createTerrain(
 	}
 
 	function footAt(x: number, y: number) {
-		for (const down of [0, 6, 12, 20]) {
+		for (const down of [0, 3, 6, 10]) {
 			const thing = under(x, y + down, 0).thing;
 			if (thing) return thing.foot;
 		}
@@ -1088,17 +1067,17 @@ export async function createTerrain(
 		return pack(red, green, blue);
 	}
 
-	/** Knock out pixels around a spot on screen (ground or prop sprite). */
+	/** Knock out native 1x pixels around a spot on screen (ground or prop sprite). */
 	function dig(x: number, y: number, radius: number, camera: number) {
 		let loose = 0;
-		for (let j = -radius; j <= radius; j += 2) {
-			for (let i = -radius; i <= radius; i += 2) {
+		for (let j = -radius; j <= radius; j++) {
+			for (let i = -radius; i <= radius; i++) {
 				const [column, row] = [Math.floor(x + i), Math.floor(y + j)];
 				if (
-					column < 2 ||
-					column >= width - 2 ||
-					row < 2 ||
-					row >= height - 2 ||
+					column < 1 ||
+					column >= width - 1 ||
+					row < 1 ||
+					row >= height - 1 ||
 					i * i + j * j > radius * radius * (0.72 + Math.random() * 0.48)
 				)
 					continue;
@@ -1110,30 +1089,17 @@ export async function createTerrain(
 				if (thing) {
 					if (thing.colors[index] >>> 24 === 0) continue;
 					col = thing.original[index];
-					const lx = index % thing.width;
-					const ly = Math.floor(index / thing.width);
-					for (let dy = 0; dy < 2 && ly + dy < thing.height; dy++) {
-						for (let dx = 0; dx < 2 && lx + dx < thing.width; dx++)
-							thing.colors[(ly + dy) * thing.width + (lx + dx)] = 0;
-					}
+					thing.colors[index] = 0;
 					thing.changed = true;
-					homeX = thing.x + lx;
-					homeY = thing.y + ly;
+					homeX = thing.x + (index % thing.width);
+					homeY = thing.y + Math.floor(index / thing.width);
 					foot = thing.foot;
 				} else {
 					const m = material[index];
 					if (m === AIR || m === WATER || missingGround[index]) continue;
 					col = groundBase[index];
-					const dark = holeColor(col, m === GRASS);
-					for (let dy = 0; dy < 2; dy++) {
-						for (let dx = 0; dx < 2; dx++) {
-							const gi = index + dy * width + dx;
-							if (gi < groundSize && material[gi] >= GRASS) {
-								missingGround[gi] = 1;
-								groundColors[gi] = dark;
-							}
-						}
-					}
+					missingGround[index] = 1;
+					groundColors[index] = holeColor(col, m === GRASS);
 					groundDirty = true;
 					homeX = index % width;
 					homeY = Math.floor(index / width);
@@ -1148,9 +1114,9 @@ export async function createTerrain(
 					foot,
 					x: column,
 					y: row,
-					speedX: i * 2.4 + random(-45, 45),
-					speedY: random(-140, -45),
-					floor: Math.min(height - 3, row + radius + random(6, 26)),
+					speedX: i * 2.4 + random(-22, 22),
+					speedY: random(-70, -22),
+					floor: Math.min(height - 2, row + radius + random(3, 13)),
 					state: "flying",
 					progress: 0,
 					fromX: 0,
@@ -1179,8 +1145,8 @@ export async function createTerrain(
 		for (let n = crumbs.length - 1; n >= 0; n--) {
 			const crumb = crumbs[n];
 			if (crumb.state === "flying") {
-				crumb.speedY += 440 * seconds;
-				crumb.speedX -= lean * 500 * seconds;
+				crumb.speedY += 220 * seconds;
+				crumb.speedX -= lean * 250 * seconds;
 				crumb.x += crumb.speedX * seconds;
 				crumb.y += crumb.speedY * seconds;
 				if (crumb.speedY > 0 && crumb.y >= crumb.floor) {
@@ -1188,9 +1154,9 @@ export async function createTerrain(
 					crumb.y = crumb.floor;
 					const inPainting = crumb.x - depth.shift(crumb.y * 2, camera);
 					if (isWater(inPainting, crumb.y)) {
-						ripple(inPainting, crumb.y, 0.7, 3);
+						ripple(inPainting, crumb.y, 0.7, 2);
 						crumb.state = "sunk";
-					} else if (crumb.speedY > 85) {
+					} else if (crumb.speedY > 42) {
 						crumb.speedY *= -0.32;
 						crumb.speedX *= 0.5;
 					} else crumb.state = "lying";
@@ -1213,30 +1179,16 @@ export async function createTerrain(
 				crumb.x =
 					crumb.fromX +
 					(crumb.homeX + depth.shift(crumb.foot, camera) - crumb.fromX) * part +
-					arc * 16 * Math.sin(crumb.pixelIndex);
-				crumb.y = crumb.fromY + (crumb.homeY - crumb.fromY) * part - arc * 28;
+					arc * 8 * Math.sin(crumb.pixelIndex);
+				crumb.y = crumb.fromY + (crumb.homeY - crumb.fromY) * part - arc * 14;
 				if (crumb.progress === 1) {
 					if (crumb.thing) {
-						const t = crumb.thing;
-						const lx = crumb.pixelIndex % t.width;
-						const ly = Math.floor(crumb.pixelIndex / t.width);
-						for (let dy = 0; dy < 2 && ly + dy < t.height; dy++) {
-							for (let dx = 0; dx < 2 && lx + dx < t.width; dx++) {
-								const k = (ly + dy) * t.width + (lx + dx);
-								t.colors[k] = t.original[k];
-							}
-						}
-						t.changed = true;
+						crumb.thing.colors[crumb.pixelIndex] =
+							crumb.thing.original[crumb.pixelIndex];
+						crumb.thing.changed = true;
 					} else {
-						for (let dy = 0; dy < 2; dy++) {
-							for (let dx = 0; dx < 2; dx++) {
-								const gi = crumb.pixelIndex + dy * width + dx;
-								if (gi < groundSize) {
-									missingGround[gi] = 0;
-									groundColors[gi] = groundBase[gi];
-								}
-							}
-						}
+						missingGround[crumb.pixelIndex] = 0;
+						groundColors[crumb.pixelIndex] = groundBase[crumb.pixelIndex];
 						groundDirty = true;
 					}
 					crumbs.splice(n, 1);
@@ -1244,7 +1196,7 @@ export async function createTerrain(
 				}
 			}
 			if (crumb.state !== "sunk")
-				brush.rect(crumb.x, crumb.y, 2, 2, crumb.color);
+				brush.rect(crumb.x, crumb.y, 1, 1, crumb.color);
 		}
 		if (!crumbs.length) crater = null;
 	}
