@@ -638,12 +638,12 @@ export function createScenery(
 		const [x, y] = [layout.dish[0] / 2, layout.dish[1] / 2];
 		for (let wave = 0; wave < 2; wave++) {
 			const part = (scene.time * 0.6 + wave * 0.5) % 1;
-			const radius = (3 + part * 13) * grand;
-			brush.faded((1 - part) * (lit("shapens") ? 1 : 0.55), () => {
-				for (let angle = -1.9; angle < 0.35; angle += 0.14)
+			const radius = (4 + part * 14) * grand;
+			brush.faded((1 - part) * (lit("shapens") ? 1 : 0.65), () => {
+				for (let angle = -1.32; angle <= -0.12; angle += 0.12)
 					brush.rect(
-						x + Math.cos(angle) * radius,
-						y + Math.sin(angle) * radius,
+						Math.round((x + Math.cos(angle) * radius) / 2) * 2,
+						Math.round((y + Math.sin(angle) * radius) / 2) * 2,
 						2,
 						2,
 						"#7ff0ee",

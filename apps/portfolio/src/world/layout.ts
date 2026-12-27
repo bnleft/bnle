@@ -223,7 +223,7 @@ export const wide: Layout = {
 		[6350, 1244, 30],
 	],
 	bookPages: [6220, 1170],
-	dish: [5592, 1244],
+	dish: [5614, 1116],
 	cursor: [2236, 1926],
 	chimneys: [
 		[1932, 800],
@@ -369,7 +369,7 @@ export const tall: Layout = {
 		[502, 2244, 30],
 	],
 	bookPages: [372, 2170],
-	dish: [1372, 4988],
+	dish: [1390, 4860],
 	cursor: [740, 3150],
 	chimneys: [[724, 3568]],
 	windows: [
