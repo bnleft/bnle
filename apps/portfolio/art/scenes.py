@@ -3,11 +3,17 @@
 usage: scenes.py wide|tall   (run from art/, writes to art/.build/)
 """
 import sys,numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 SRC='source';OUT='.build';WHICH=sys.argv[1]
-# picture pixels for each painted pixel: the wide world is shown bigger, so it gets more of them
-SCALE={'d':.75,'p':.5}
+# picture pixels for each painted pixel: full native on phone, 1.5x HD on wide (2x linear over previous)
+SCALE={'d':1.5,'p':1.0}
+def resample(arr,W,H):
+    im=Image.fromarray(arr.astype('uint8'))
+    if im.size==(W,H):return im
+    if W>im.size[0]:
+        return im.resize((W,H),Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2,percent=135,threshold=3))
+    return im.resize((W,H),Image.BOX)
 load=lambda p:np.asarray(Image.open(p).convert('RGB')).astype(float)
 def phone(A='plate-p',B='v3-p'):
     a=load(f'{SRC}/{A}.jpg');b=load(f'{SRC}/{B}.jpg');o=np.zeros((2388,756,3));o[:1344]=a
@@ -27,7 +33,7 @@ def desk(c,l,rr):
 def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
     im=ims['s']
     F=SCALE[k];big=(F/.5)**2;z=lambda v:int(round(v*F));H,W=z(im.shape[0]),z(im.shape[1])
-    lo=Image.fromarray(im.astype('uint8')).resize((W,H),Image.BOX)
+    lo=resample(im,W,H)
     c=np.asarray(lo).astype(float)
     hsv=np.asarray(lo.convert('HSV')).astype(float);h=hsv[...,0]*360/255;s=hsv[...,1]/255;v=hsv[...,2]/255
     Y,X=np.mgrid[0:H,0:W];hz=int(np.ceil(hor*F));R=lambda r:(X>=r[0]*F)&(X<r[2]*F)&(Y>=r[1]*F)&(Y<r[3]*F)
@@ -66,7 +72,7 @@ def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
     lab,n=nd.label(cloud);bank=np.zeros_like(cloud)
     for i in range(1,n+1):
         q=lab==i;bot=np.where(q)[0].max()
-        if bot>=hz-52*F or q[:,:16].any() or q[:,-16:].any() or (bot>hz*.7 and any(q[:,z(e)-3:z(e)+3].any() for e in glow)):bank|=q
+        if bot>=hz-52*F or q[:,:z(32)].any() or q[:,-z(32):].any() or (bot>hz*.7 and any(q[:,z(e)-3:z(e)+3].any() for e in glow)):bank|=q
     cloud&=~bank
     hole=~sky&~below;idx=nd.distance_transform_edt(hole,return_distances=False,return_indices=True)
     fill=cloud[idx[0],idx[1]]&hole;m[sky]=0
@@ -74,7 +80,7 @@ def proc(k,ims,hor,glow,refl,letters,nowater,sandr,solid_sky,kill=[]):
     Image.fromarray((m*30).astype('uint8')).save(f'{OUT}/{k}-mat.png',optimize=True)
     near=nd.binary_dilation(cloud,iterations=3)[:hz]
     for t,imv in ims.items():
-        lov=Image.fromarray(imv.astype('uint8')).resize((W,H),Image.BOX);cv=np.asarray(lov).astype(float);lv=cv@[.3,.59,.11];base=cv.copy()
+        lov=resample(imv,W,H);cv=np.asarray(lov).astype(float);lv=cv@[.3,.59,.11];base=cv.copy()
         for y in range(hz):
             good=~(cloud[y]|~sky[y]);good=nd.binary_erosion(good,iterations=2,border_value=1)
             if good.sum()<4:good=~cloud[y]

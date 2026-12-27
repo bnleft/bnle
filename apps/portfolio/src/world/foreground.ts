@@ -5,14 +5,14 @@ import { type Scene, pick, random } from "./scene";
 
 const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
-const FRAME_SLIDE = 9;
+const FRAME_SLIDE = 18;
 
 /** What is right in front of us: plants that slide past faster than the world, and now and then a face. */
 export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
 	/** Rows at the bottom of the picture that the close-up plants reach. */
-	const ROWS = wideScene ? 180 : 120;
+	const ROWS = wideScene ? 360 : 240;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
 	const plants = layout.plants.map(([plant, x, sink]) => {
@@ -55,7 +55,7 @@ export function createForeground(scene: Scene, art: Art) {
 					-untilPeek * 1.6,
 					(PEEK_SECONDS + untilPeek) * 1.6,
 				);
-				const radius = wideScene ? 46 : 30;
+				const radius = wideScene ? 92 : 60;
 				brush.offset = slide;
 				drawBruh(
 					brush,
@@ -73,9 +73,13 @@ export function createForeground(scene: Scene, art: Art) {
 				const top = height - plant.height + plant.sink;
 				let left = plant.x + slide;
 				// Plants that frame the picture never slide away from its edge.
-				if (plant.x < 0) left = Math.min(-5, left);
+				if (plant.x < 0) left = Math.min(-10, left);
 				else if (plant.x + plant.width > width)
-					left = Math.max(width - plant.width + 5, plant.x - FRAME_SLIDE, left);
+					left = Math.max(
+						width - plant.width + 10,
+						plant.x - FRAME_SLIDE,
+						left,
+					);
 				const slices = 8;
 				const stiff = plant.plant === 2;
 				for (let i = 0; i < slices; i++) {
@@ -83,7 +87,7 @@ export function createForeground(scene: Scene, art: Art) {
 					const rows = Math.round(((i + 1) * plant.height) / slices) - from;
 					const bend = stiff
 						? 0
-						: ((slices - i) / slices) * (plant.plant === 1 ? 2.4 : 1.3);
+						: ((slices - i) / slices) * (plant.plant === 1 ? 4.8 : 2.6);
 					const sway = Math.round(
 						Math.sin(scene.time * 1.1 + plant.x + i * 0.35) * bend,
 					);

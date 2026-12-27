@@ -99,8 +99,47 @@ const PROFILE_GLYPHS: Record<string, string[]> = {
 	],
 };
 
+/** Smooth 2x EPX upscale for 1-bit pixel icons so signpost symbols stay razor-sharp at 2x HD. */
+function smooth2x(rows: string[]): string[] {
+	const [h, w] = [rows.length, rows[0]?.length ?? 0];
+	const at = (r: number, c: number) =>
+		r >= 0 && r < h && c >= 0 && c < w && rows[r][c] === "#";
+	const out: boolean[][] = Array.from({ length: h * 2 }, () =>
+		Array(w * 2).fill(false),
+	);
+	for (let r = 0; r < h; r++) {
+		for (let c = 0; c < w; c++) {
+			const p = at(r, c);
+			const [u, d, l, rg] = [
+				at(r - 1, c),
+				at(r + 1, c),
+				at(r, c - 1),
+				at(r, c + 1),
+			];
+			const [ul, ur, dl, dr] = [
+				at(r - 1, c - 1),
+				at(r - 1, c + 1),
+				at(r + 1, c - 1),
+				at(r + 1, c + 1),
+			];
+			if (p) {
+				out[r * 2][c * 2] = !(!u && !l && rg && d && !ul);
+				out[r * 2][c * 2 + 1] = !(!u && !rg && l && d && !ur);
+				out[r * 2 + 1][c * 2] = !(!d && !l && rg && u && !dl);
+				out[r * 2 + 1][c * 2 + 1] = !(!d && !rg && l && u && !dr);
+			} else {
+				out[r * 2][c * 2] = u && l && (!d || !rg);
+				out[r * 2][c * 2 + 1] = u && rg && (!d || !l);
+				out[r * 2 + 1][c * 2] = d && l && (!u || !rg);
+				out[r * 2 + 1][c * 2 + 1] = d && rg && (!u || !l);
+			}
+		}
+	}
+	return out.map((row) => row.map((v) => (v ? "#" : ".")).join(""));
+}
+
 /** Snap semi-transparent SVG edge pixels so downsampled logos stay crisp pixel art. */
-function crispIcon(icon: HTMLImageElement, size = 15) {
+function crispIcon(icon: HTMLImageElement, size = 28) {
 	const tile = surface(size, size);
 	tile.imageSmoothingQuality = "high";
 	tile.drawImage(icon, 0, 0, size, size);
@@ -112,7 +151,7 @@ function crispIcon(icon: HTMLImageElement, size = 15) {
 	return tile.canvas;
 }
 
-/** Paint each sign board once (posts are drawn planted on the ground so hovering only lifts the board). */
+/** Paint each sign board once at 2x HD (posts stay planted on the ground so hovering only lifts the board). */
 function paintSigns(scene: Scene, art: Art): Sign[] {
 	return projects.map(({ id, name, studio }) => {
 		const { width, height } = signSize(name);
@@ -128,50 +167,43 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 			board.fillRect(x, y, w, h);
 		};
 		const rim = studio ? "#0a0a0c" : "#4a2f22";
-		fill(1, 0, width - 2, BOARD_HEIGHT, rim);
-		fill(0, 1, width, BOARD_HEIGHT - 2, rim);
-		fill(1, 1, width - 2, BOARD_HEIGHT - 2, studio ? "#4b4f63" : "#c99a5e");
-		fill(2, 2, width - 4, BOARD_HEIGHT - 4, studio ? "#17171c" : "#f3deb0");
-		if (!studio) fill(2, BOARD_HEIGHT - 3, width - 4, 1, "#dcc08a");
+		fill(2, 0, width - 4, BOARD_HEIGHT, rim);
+		fill(1, 1, width - 2, BOARD_HEIGHT - 2, rim);
+		fill(0, 2, width, BOARD_HEIGHT - 4, rim);
+		fill(2, 2, width - 4, BOARD_HEIGHT - 4, studio ? "#4b4f63" : "#c99a5e");
+		fill(4, 4, width - 8, BOARD_HEIGHT - 8, studio ? "#17171c" : "#f3deb0");
+		if (!studio) fill(4, BOARD_HEIGHT - 6, width - 8, 2, "#dcc08a");
 
 		if (id === "left") {
-			// Too small to shrink cleanly, so the studio's face is set pixel by pixel here.
-			fill(6, 3, 11, 15, studioLogo.black);
-			fill(4, 5, 15, 11, studioLogo.black);
-			fill(5, 4, 13, 13, studioLogo.black);
-			fill(7, 7, 3, 3, studioLogo.cream);
-			fill(13, 7, 3, 3, studioLogo.red);
-			fill(8, 13, 7, 2, studioLogo.cream);
+			// 2x HD studio face icon
+			fill(11, 7, 22, 28, studioLogo.black);
+			fill(8, 10, 28, 22, studioLogo.black);
+			fill(9, 8, 26, 26, studioLogo.black);
+			fill(13, 14, 6, 6, studioLogo.cream);
+			fill(25, 14, 6, 6, studioLogo.red);
+			fill(15, 25, 14, 3, studioLogo.cream);
 		} else if (id === "bruhs") {
-			// Crisp pixel-art bruh face matching the residents.
-			const circle = [
-				"....#####....",
-				"..#########..",
-				".###########.",
-				".###########.",
-				"#############",
-				"#############",
-				"#############",
-				"#############",
-				"#############",
-				".###########.",
-				".###########.",
-				"..#########..",
-				"....#####....",
-			];
-			circle.forEach((row, r) => {
-				[...row].forEach((cell, c) => {
-					if (cell === "#") fill(5 + c, 4 + r, 1, 1, "#fada5e");
-				});
-			});
-			fill(7, 8, 3, 1, "#141210");
-			fill(13, 8, 3, 1, "#141210");
-			fill(9, 12, 5, 1, "#ec5a4e");
+			// Crisp 2x HD pixel-art bruh face matching the residents.
+			const [cx, cy, r] = [22, 21, 13];
+			for (let row = -r; row <= r; row++) {
+				for (let col = -r; col <= r; col++) {
+					const dist = Math.hypot(col, row);
+					if (dist > r + 0.2) continue;
+					let color = "#fada5e";
+					if (dist > r - 1.5) color = row < 2 ? "#8a5a22" : "#5a361a";
+					else if (col * 0.4 + row > 6) color = "#d49931";
+					else if (col * 0.4 + row < -7) color = "#fff6be";
+					fill(cx + col, cy + row, 1, 1, color);
+				}
+			}
+			fill(15, 18, 5, 2, "#141210");
+			fill(24, 18, 5, 2, "#141210");
+			fill(17, 25, 10, 2, "#ec5a4e");
 		} else {
-			board.drawImage(crispIcon(art.icons[id], 15), 4, 3);
+			board.drawImage(crispIcon(art.icons[id], 28), 8, 7);
 		}
 		board.fillStyle = studio ? "#fffaea" : "#2a2440";
-		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 22, 7);
+		drawWord((x, y) => board.fillRect(x, y, 1, 1), name, 42, 13);
 		const [x, y] = scene.layout.signs[id];
 		return {
 			id,
@@ -205,19 +237,20 @@ function shear(source: HTMLCanvasElement, angle: number) {
 	return out.canvas;
 }
 
-/** Paint each navigation signpost label in crisp pixel art, sheared to match its wooden plank angle. */
+/** Paint each navigation signpost label in 2x HD crisp pixel art, sheared to match its wooden plank angle. */
 function paintPlanks(scene: Scene): PaintedPlank[] {
 	return profiles.map((profile, i) => {
 		const [x, y, tilt] = scene.layout.planks[i] ?? [0, 0, 0, 0];
 		const label = profile.name === "X" ? "" : profile.name;
-		const glyph = PROFILE_GLYPHS[profile.icon] ?? [];
+		const rawGlyph = PROFILE_GLYPHS[profile.icon] ?? [];
+		const glyph = rawGlyph.length ? smooth2x(rawGlyph) : [];
 		const glyphW = glyph[0]?.length ?? 0;
 		const glyphH = glyph.length;
-		const gap = label && glyphW ? 3 : 0;
+		const gap = label && glyphW ? 6 : 0;
 		const textW = label ? wordWidth(label) : 0;
-		const pad = 2;
+		const pad = 4;
 		const w = glyphW + gap + textW + pad * 2;
-		const h = 15;
+		const h = 30;
 		const angle = (tilt * Math.PI) / 180;
 
 		const make = (fg: string, shadow: string) => {
@@ -226,18 +259,18 @@ function paintPlanks(scene: Scene): PaintedPlank[] {
 				flat.fillStyle = color;
 				const gy = Math.floor((h - glyphH) / 2) + dy;
 				glyph.forEach((row, r) => {
-					[...row].forEach((cell, c) => {
-						if (cell === "#") flat.fillRect(pad + c, gy + r, 1, 1);
-					});
+					for (let c = 0; c < row.length; c++) {
+						if (row[c] === "#") flat.fillRect(pad + c, gy + r, 1, 1);
+					}
 				});
 			};
-			drawGlyph(shadow, 1);
+			drawGlyph(shadow, 2);
 			drawGlyph(fg, 0);
 			if (label) {
 				const tx = pad + glyphW + gap;
-				const ty = Math.floor((h - 8) / 2);
+				const ty = Math.floor((h - 16) / 2);
 				flat.fillStyle = shadow;
-				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty + 1);
+				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty + 2);
 				flat.fillStyle = fg;
 				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty);
 			}
@@ -261,8 +294,8 @@ export function createScenery(
 ) {
 	const { layout, depth, terrain, brush } = scene;
 	const wideScene = layout.kind === "wide";
-	/** The wide world is painted in more pixels, so small things and glows are drawn bigger there. */
-	const grand = wideScene ? 1.5 : 1;
+	/** Both worlds run at 2x HD pixel density, with wide at 1.5x over tall. */
+	const grand = wideScene ? 3 : 2;
 	const signs = paintSigns(scene, art);
 	const planks = paintPlanks(scene);
 	const lit = (...ids: ProjectId[]) =>
@@ -288,7 +321,7 @@ export function createScenery(
 				? [pointer.x - x - width / 2, pointer.y - y - height / 2]
 				: [0, 0];
 		const distance = Math.hypot(toX, toY) || 1;
-		const pull = Math.min(1, distance / 110);
+		const pull = Math.min(1, distance / 220);
 		const follow = Math.min(1, seconds * 8);
 		faceX += ((toX / distance) * pull * 3.6 - faceX) * follow;
 		faceY += ((toY / distance) * pull * 2.8 - faceY) * follow;
@@ -366,7 +399,7 @@ export function createScenery(
 		const colorAt = (column: number, row: number) => {
 			const distance = Math.hypot(column, row);
 			if (column > reach || distance > radius) return "";
-			if (distance > radius - 1.6) return "#166534";
+			if (distance > radius - 3) return "#166534";
 			const turn =
 				(Math.atan2(row, column) - millAngle + (distance / radius) * 0.95) /
 				((Math.PI * 2) / 5);
@@ -394,7 +427,7 @@ export function createScenery(
 			const [toX, toY] =
 				pointer.x > 0 ? [pointer.x - x - brush.offset, pointer.y - y] : [0, 20];
 			const distance = Math.hypot(toX, toY) || 1;
-			const pull = Math.min(1, distance / 60) * radius * 0.45;
+			const pull = Math.min(1, distance / 120) * radius * 0.45;
 			const blink = (time + 1.3) % 4.7;
 			const open =
 				scene.sky.mix.night > 0.75
@@ -403,7 +436,7 @@ export function createScenery(
 						? Math.max(0.14, Math.abs(blink - 0.15) / 0.15)
 						: 1;
 			if (open < 0.2)
-				brush.rect(x - radius + 1, y, radius * 2 - 2, 1, "#2c47d7");
+				brush.rect(x - radius + 2, y, radius * 2 - 4, 2, "#2c47d7");
 			else brush.ellipse(x, y, radius, radius * open, "#2c47d7");
 			if (open <= 0.6) continue;
 			const [pupilX, pupilY] = [
@@ -414,8 +447,8 @@ export function createScenery(
 			brush.rect(
 				pupilX - radius * 0.3,
 				pupilY - radius * 0.35,
-				2,
-				2,
+				4,
+				4,
 				"#faf6ee",
 			);
 		}
@@ -428,7 +461,7 @@ export function createScenery(
 			robots.cube(
 				(from[0] + (to[0] - from[0]) * part) / 2,
 				(from[1] + (to[1] - from[1]) * part) / 2 - 5 * grand,
-				wideScene ? 5 : 3,
+				wideScene ? 10 : 6,
 			);
 		}
 	}
@@ -436,25 +469,25 @@ export function createScenery(
 	function drawLadder(seconds: number) {
 		const { x, bottom, top, foot } = layout.ladder;
 		for (let y = top / 2; y < bottom / 2; y++) {
-			brush.rect(x / 2 - 6, y, 1, 1, "#7a4a30");
-			brush.rect(x / 2 + 6, y, 1, 1, "#7a4a30");
-			if (Math.round(y) % 4 === 0) brush.rect(x / 2 - 5, y, 11, 1, "#b57a4a");
+			brush.rect(x / 2 - 12, y, 2, 1, "#7a4a30");
+			brush.rect(x / 2 + 11, y, 2, 1, "#7a4a30");
+			if (Math.round(y) % 8 === 0) brush.rect(x / 2 - 10, y, 21, 2, "#b57a4a");
 		}
-		const y = bottom - 6 + Math.sin(scene.time * 0.5) * 6;
+		const y = bottom - 12 + Math.sin(scene.time * 0.5) * 12;
 		robots.lab(x, y, 0, {
 			blink: scene.beat % 29 === 0,
 			still: true,
 			near: foot,
 		});
 		brush.rect(
-			x / 2 + 9 + Math.sin(scene.time * 9) * 3,
-			y / 2 - 12,
-			5,
-			3,
+			x / 2 + 18 + Math.sin(scene.time * 9) * 6,
+			y / 2 - 24,
+			10,
+			6,
 			"#fff6d8",
 		);
 		if (chance(2, seconds))
-			scene.sparkle(x / 2 + 12, y / 2 - 13, "#fff", 1, 0.3);
+			scene.sparkle(x / 2 + 24, y / 2 - 26, "#fff", 1, 0.3);
 	}
 
 	function drawArcade() {
@@ -499,11 +532,13 @@ export function createScenery(
 	function drawSleepingRobot([x, y]: Point) {
 		drawShadow(scene, x, y);
 		robots.studio(x, y, 0, { idle: true, asleep: true });
-		brush.rect(x / 2 - 5, y / 2 - 33, 10, 5, "#1c2032");
-		brush.rect(x / 2 - 4, y / 2 - 32, 8, 3, "#2a314a");
-		brush.rect(x / 2 + 5, y / 2 - 32, 1, 3, "#1c2032");
-		for (let bar = 0; bar < Math.floor(scene.time * 1.5) % 4; bar++)
-			brush.rect(x / 2 - 4 + bar * 3, y / 2 - 32, 2, 3, "#8df07a");
+		brush.rect(x / 2 - 10, y / 2 - 68, 20, 10, "#1c2032");
+		brush.rect(x / 2 - 8, y / 2 - 66, 16, 6, "#2a314a");
+		brush.rect(x / 2 + 10, y / 2 - 66, 2, 6, "#1c2032");
+		for (let bar = 0; bar < Math.floor(scene.time * 1.5) % 4; bar++) {
+			brush.rect(x / 2 - 7 + bar * 5, y / 2 - 65, 4, 4, "#8df07a");
+			brush.rect(x / 2 - 7 + bar * 5, y / 2 - 65, 4, 1, "#d2ffca");
+		}
 	}
 
 	function drawDish() {
@@ -512,12 +547,12 @@ export function createScenery(
 			const part = (scene.time * 0.6 + wave * 0.5) % 1;
 			const radius = (3 + part * 13) * grand;
 			brush.faded((1 - part) * (lit("shapens") ? 1 : 0.55), () => {
-				for (let angle = -1.9; angle < 0.35; angle += 0.16)
+				for (let angle = -1.9; angle < 0.35; angle += 0.14)
 					brush.rect(
 						x + Math.cos(angle) * radius,
 						y + Math.sin(angle) * radius,
-						1,
-						1,
+						2,
+						2,
 						"#7ff0ee",
 					);
 			});
@@ -554,8 +589,8 @@ export function createScenery(
 			}
 		}
 		if (layout.fire.logs) {
-			brush.rect(x - 9, y - 1, 18, 3, "#5b3524");
-			brush.rect(x - 6, y - 3, 12, 2, "#7d4a30");
+			brush.rect(x - 18, y - 2, 36, 6, "#5b3524");
+			brush.rect(x - 12, y - 6, 24, 4, "#7d4a30");
 		}
 		heat.forEach((level, i) => {
 			if (level)
@@ -582,7 +617,7 @@ export function createScenery(
 		y:
 			layout.jetpack[0][1] +
 			(layout.jetpack[1][1] - layout.jetpack[0][1]) * jetStartPart -
-			Math.sin(jetStartPart * Math.PI) * 36,
+			Math.sin(jetStartPart * Math.PI) * 72,
 		trip: jetStartTrip,
 		repairing: false,
 	};
@@ -591,7 +626,7 @@ export function createScenery(
 		const crater = terrain.crater();
 		let target: { x: number; y: number };
 		if (crater && terrain.quiet() > 1.2)
-			target = { x: crater.x * 2 + 26, y: crater.y * 2 - 6 };
+			target = { x: crater.x * 2 + 52, y: crater.y * 2 - 12 };
 		else {
 			jet.trip += seconds * (lit("bloxed") ? 0.3 : 0.09);
 			const { at } = thereAndBack(jet.trip);
@@ -599,29 +634,29 @@ export function createScenery(
 			const [from, to] = layout.jetpack;
 			target = {
 				x: from[0] + (to[0] - from[0]) * part,
-				y: from[1] + (to[1] - from[1]) * part - Math.sin(part * Math.PI) * 36,
+				y: from[1] + (to[1] - from[1]) * part - Math.sin(part * Math.PI) * 72,
 			};
 		}
 		const [toX, toY] = [target.x - jet.x, target.y - jet.y];
 		const distance = Math.hypot(toX, toY);
-		const step = Math.min(distance, seconds * (crater ? 560 : 240));
+		const step = Math.min(distance, seconds * (crater ? 1120 : 480));
 		if (distance > 0.1) {
 			jet.x += (toX / distance) * step;
 			jet.y += (toY / distance) * step;
 		}
-		jet.repairing = crater !== null && distance < 8;
-		robots.lab(jet.x, jet.y + Math.sin(scene.time * 3) * 3, scene.beat, {
+		jet.repairing = crater !== null && distance < 16;
+		robots.lab(jet.x, jet.y + Math.sin(scene.time * 3) * 6, scene.beat, {
 			flying: true,
-			near: Math.max(jet.y, layout.horizon + 120),
+			near: Math.max(jet.y, layout.horizon + 240),
 		});
 		if (jet.repairing && terrain.quiet() > 3.2) {
 			brush.faded(0.4 + 0.2 * Math.sin(scene.time * 20), () => {
 				for (let i = 0; i < 9; i++)
 					brush.rect(
-						jet.x / 2 - 9 - i * 1.2,
-						jet.y / 2 - 8 + i * 0.6,
+						jet.x / 2 - 18 - i * 2.4,
+						jet.y / 2 - 16 + i * 1.2,
+						4,
 						2,
-						1,
 						"#7ff0ee",
 					);
 			});
@@ -647,8 +682,8 @@ export function createScenery(
 		for (let i = puffs.length - 1; i >= 0; i--) {
 			const puff = puffs[i];
 			puff.age += seconds;
-			puff.y -= seconds * 7;
-			puff.x += seconds * (3 + Math.sin(scene.time + puff.y * 0.1) * 3);
+			puff.y -= seconds * 14;
+			puff.x += seconds * (6 + Math.sin(scene.time + puff.y * 0.05) * 6);
 			if (puff.age > 3.4) {
 				puffs.splice(i, 1);
 				continue;
@@ -668,31 +703,32 @@ export function createScenery(
 		const click = time % 3.2;
 		const x = Math.round(
 			(layout.cursor[0] +
-				Math.sin(time * 0.7) * 34 +
-				Math.sin(time * 1.7) * 9) /
+				Math.sin(time * 0.7) * 68 +
+				Math.sin(time * 1.7) * 18) /
 				2,
 		);
 		const y =
-			Math.round((layout.cursor[1] - 24 + Math.cos(time * 0.9) * 12) / 2) +
-			(click < 0.15 ? 2 : 0);
-		const length = wideScene ? 21 : 18;
+			Math.round((layout.cursor[1] - 48 + Math.cos(time * 0.9) * 24) / 2) +
+			(click < 0.15 ? 4 : 0);
+		const length = wideScene ? 42 : 36;
 		for (let i = 0; i < length; i++) {
-			const across = Math.round(i * 0.68) + 1;
-			brush.rect(x - 1, y + i, across + 2, 1, "#1b1d33");
-			if (i > 0 && i < length - 1) brush.rect(x, y + i, across, 1, "#fff");
+			const across = Math.round(i * 0.68) + 2;
+			brush.rect(x - 2, y + i, across + 4, 1, "#1b1d33");
+			if (i > 1 && i < length - 2) brush.rect(x, y + i, across, 1, "#fff");
 		}
-		for (let i = 0; i < 6; i++) {
-			brush.rect(x + 3 + (i >> 1), y + length - 2 + i, 5, 1, "#1b1d33");
-			if (i < 5) brush.rect(x + 4 + (i >> 1), y + length - 2 + i, 3, 1, "#fff");
+		for (let i = 0; i < 12; i++) {
+			brush.rect(x + 6 + (i >> 1), y + length - 4 + i, 10, 1, "#1b1d33");
+			if (i < 10)
+				brush.rect(x + 8 + (i >> 1), y + length - 4 + i, 6, 1, "#fff");
 		}
 		if (click < 0.5) {
-			const radius = 3 + click * 20;
+			const radius = 6 + click * 40;
 			for (let i = 0; i < 8; i++)
 				brush.rect(
 					x + Math.cos((i * Math.PI) / 4) * radius,
 					y + Math.sin((i * Math.PI) / 4) * radius,
-					1,
-					1,
+					2,
+					2,
 					"#fff",
 				);
 		}
@@ -705,31 +741,31 @@ export function createScenery(
 	function jumpFish(seconds: number) {
 		if (!fish && scene.time > nextFish) {
 			nextFish = scene.time + random(5, 11);
-			const spot = terrain.someWater(scene.top + 8, scene.bottom - 8);
+			const spot = terrain.someWater(scene.top + 16, scene.bottom - 16);
 			const direction = Math.random() < 0.5 ? -1 : 1;
 			if (
 				spot &&
-				terrain.isWater(spot.x + direction * 18, spot.y) &&
-				terrain.isWater(spot.x + direction * 9, spot.y)
+				terrain.isWater(spot.x + direction * 36, spot.y) &&
+				terrain.isWater(spot.x + direction * 18, spot.y)
 			) {
 				fish = { ...spot, direction, part: 0 };
-				terrain.ripple(spot.x, spot.y, 2.2, 2);
+				terrain.ripple(spot.x, spot.y, 2.2, 4);
 			}
 		}
 		if (!fish) return;
 		brush.offset = depth.shift(fish.y * 2, scene.camera);
 		fish.part += seconds * 1.25;
 		const { direction, part } = fish;
-		const x = fish.x + direction * 18 * part;
-		const y = fish.y - Math.sin(part * Math.PI) * 15;
-		const tilt = Math.round(-Math.cos(part * Math.PI) * 2);
-		brush.rect(x - 3, y, 7, 3, "#ff9d6b");
-		brush.rect(x - 2, y - 1, 5, 1, "#ffc08f");
-		brush.rect(x - direction * 5, y - tilt - 1, 2, 4, "#e2724f");
-		brush.rect(x + direction * 3, y, 1, 1, "#1b1d33");
+		const x = fish.x + direction * 36 * part;
+		const y = fish.y - Math.sin(part * Math.PI) * 30;
+		const tilt = Math.round(-Math.cos(part * Math.PI) * 4);
+		brush.rect(x - 6, y, 14, 6, "#ff9d6b");
+		brush.rect(x - 4, y - 2, 10, 2, "#ffc08f");
+		brush.rect(x - direction * 10, y - tilt - 2, 4, 8, "#e2724f");
+		brush.rect(x + direction * 5, y + 1, 2, 2, "#1b1d33");
 		if (part >= 1) {
-			terrain.ripple(x, fish.y, 2.6, 2);
-			scene.sparkle(x, fish.y, "#d8f4ec", 5);
+			terrain.ripple(x, fish.y, 2.6, 4);
+			scene.sparkle(x, fish.y, "#d8f4ec", 7);
 			fish = null;
 		}
 		brush.offset = 0;
@@ -752,17 +788,17 @@ export function createScenery(
 				x:
 					layout.bookPages[0] +
 					depth.shift(layout.reader.foot, scene.camera) * 2 +
-					random(-30, 34),
+					random(-60, 68),
 				y: layout.bookPages[1],
 				from: pick([..."あ読まんが絵ねこ"]),
 				to: pick([..."AREADMNGC"]),
 				part: 0,
-				sway: random(-14, 14),
+				sway: random(-28, 28),
 			});
 		}
 		const { target } = brush;
 		target.textAlign = "center";
-		target.font = `bold ${wideScene ? 13 : 9}px sans-serif`;
+		target.font = `bold ${wideScene ? 26 : 18}px sans-serif`;
 		for (let i = letters.length - 1; i >= 0; i--) {
 			const letter = letters[i];
 			letter.part += seconds * 0.42;
@@ -774,11 +810,11 @@ export function createScenery(
 			const text = translated ? letter.to : letter.from;
 			const [x, y] = [
 				(letter.x + letter.sway * Math.sin(letter.part * 5)) / 2,
-				(letter.y - letter.part * 110) / 2,
+				(letter.y - letter.part * 220) / 2,
 			];
 			target.globalAlpha = letter.part > 0.7 ? (1 - letter.part) / 0.3 : 1;
 			target.fillStyle = "#1b2550";
-			target.fillText(text, x + 1, y + 1);
+			target.fillText(text, x + 2, y + 2);
 			target.fillStyle = translated ? "#fada5e" : "#fff";
 			target.fillText(text, x, y);
 		}
@@ -792,22 +828,22 @@ export function createScenery(
 		brush.offset = depth.shift(layout.buried[1], scene.camera);
 		cardLeft -= seconds;
 		const x = layout.buried[0] / 2;
-		const y = layout.buried[1] / 2 - 22 - Math.min(1, (5 - cardLeft) * 2) * 14;
+		const y = layout.buried[1] / 2 - 44 - Math.min(1, (5 - cardLeft) * 2) * 28;
 		const turn = Math.cos(scene.time * 4);
-		const half = Math.max(1, Math.abs(turn) * 13);
-		for (let row = -18; row < 18; row++) {
-			const hue = (scene.time * 160 + row * 9 + (turn > 0 ? 0 : 120)) % 360;
+		const half = Math.max(2, Math.abs(turn) * 26);
+		for (let row = -36; row < 36; row++) {
+			const hue = (scene.time * 160 + row * 4.5 + (turn > 0 ? 0 : 120)) % 360;
 			brush.rect(
 				x - half,
 				y + row,
 				Math.round(half * 2),
 				1,
-				`hsl(${hue} 75% ${row < -16 || row > 15 ? 30 : 74}%)`,
+				`hsl(${hue} 75% ${row < -32 || row > 30 ? 30 : 74}%)`,
 			);
 		}
-		if (turn > 0.25) drawBruh(brush, x * 2, (y + 10) * 2, 10, 0, turn, 1);
+		if (turn > 0.25) drawBruh(brush, x * 2, (y + 20) * 2, 20, 0, turn, 1);
 		if (chance(14, seconds))
-			scene.sparkle(x + random(-12, 12), y + random(-16, 16), "#fff", 1, 0.4);
+			scene.sparkle(x + random(-24, 24), y + random(-32, 32), "#fff", 1, 0.4);
 		brush.offset = 0;
 	}
 
@@ -821,31 +857,31 @@ export function createScenery(
 			? ["#0a0a0c", "#3a3e50", "#636980"]
 			: ["#2a1c1c", "#8a5a3a", "#b57a4a"];
 		// Symmetric posts stay planted in the ground while hovering nudges only the board up.
-		for (const post of [left + 7, left + width - 10]) {
-			brush.rect(post - 1, ground - posts - 2, 5, posts + 2, rim);
-			brush.rect(post, ground - posts - 2, 3, posts + 1, body);
-			brush.rect(post, ground - posts - 2, 1, posts + 1, shine);
-			const footing = terrain.groundAt(post + 1, ground);
+		for (const post of [left + 14, left + width - 20]) {
+			brush.rect(post - 2, ground - posts - 4, 10, posts + 4, rim);
+			brush.rect(post, ground - posts - 4, 6, posts + 2, body);
+			brush.rect(post, ground - posts - 4, 2, posts + 2, shine);
+			const footing = terrain.groundAt(post + 2, ground);
 			if (footing === "grass") {
-				for (let blade = -3; blade < 4; blade++)
+				for (let blade = -6; blade < 8; blade += 2)
 					brush.rect(
-						post + 1 + blade,
-						ground - 1 - (blade & 1) - (blade === 0 ? 1 : 0),
-						1,
-						3,
-						blade % 2 ? "#4d8a3a" : "#6aa84a",
+						post + 2 + blade,
+						ground - 2 - (blade & 2) - (blade === 0 ? 2 : 0),
+						2,
+						6,
+						blade % 4 ? "#4d8a3a" : "#6aa84a",
 					);
 			} else if (footing === "sand") {
-				brush.rect(post - 2, ground - 1, 7, 2, "#b58b54");
-				brush.rect(post - 1, ground - 1, 5, 1, "#d9b47a");
+				brush.rect(post - 4, ground - 2, 14, 4, "#b58b54");
+				brush.rect(post - 2, ground - 2, 10, 2, "#d9b47a");
 			} else {
-				brush.rect(post - 2, ground - 1, 7, 2, "#2a2426");
+				brush.rect(post - 4, ground - 2, 14, 4, "#2a2426");
 			}
 		}
 		brush.target.drawImage(
 			board,
 			left + brush.offset,
-			ground - height - (lit(id) ? 2 : 0),
+			ground - height - (lit(id) ? 4 : 0),
 		);
 	}
 
@@ -888,7 +924,12 @@ export function createScenery(
 			if (strength <= 0.01) continue;
 			target.globalAlpha = strength;
 			target.fillStyle = color;
-			target.fillRect(0, scene.top, scene.width, scene.bottom - scene.top);
+			target.fillRect(
+				scene.left,
+				scene.top,
+				scene.right - scene.left,
+				scene.bottom - scene.top,
+			);
 		}
 		target.globalAlpha = 1;
 		target.globalCompositeOperation = "source-over";
@@ -920,9 +961,9 @@ export function createScenery(
 			for (const size of [1, 0.7])
 				glow(
 					x / 2 + depth.shift(y, camera),
-					y / 2 - height + 10,
+					y / 2 - height + 20,
 					(width * 0.62 * size) / grand,
-					(20 * size) / grand,
+					(40 * size) / grand,
 					0.05,
 					WARM,
 				);
@@ -973,10 +1014,10 @@ export function createScenery(
 			if (shine <= 0.1) continue;
 			target.globalAlpha = shine * night;
 			brush.rect(
-				x + depth.shift(y * 2, camera) + Math.sin(time * 0.6 + beat) * 6,
-				y - 3 + Math.cos(time * 0.8 + beat) * 4,
-				1,
-				1,
+				x + depth.shift(y * 2, camera) + Math.sin(time * 0.6 + beat) * 12,
+				y - 6 + Math.cos(time * 0.8 + beat) * 8,
+				2,
+				2,
 				"#eaff8a",
 			);
 		}
@@ -1007,14 +1048,14 @@ export function createScenery(
 			layout.benches.forEach(([x, y], i) =>
 				scene.at(y, () => {
 					drawShadow(scene, x, y);
-					const jump = busy ? Math.abs(Math.sin(time * 9 + i)) * 12 : 0;
+					const jump = busy ? Math.abs(Math.sin(time * 9 + i)) * 24 : 0;
 					robots.lab(x, y - jump, busy ? beat + i : 0, {
 						tinker: true,
 						blink: beat % 23 === i * 5,
 						near: y,
 					});
 					if (chance(busy ? 9 : 1.2, seconds))
-						scene.sparkle(x / 2 + 8, y / 2 - 8, "#7ff0ee", 2, 0.8);
+						scene.sparkle(x / 2 + 16, y / 2 - 16, "#7ff0ee", 2, 0.8);
 				}),
 			);
 			if (layout.campRobots) {
@@ -1068,7 +1109,7 @@ export function createScenery(
 					layout.patrol[0][0] > layout.patrol[layout.patrol.length - 1][0];
 				// Two robots with their dog in between, keeping their distance.
 				const { at: lead, going } = thereAndBack(patrolTrip);
-				const gap = Math.min(0.32, 84 / along(layout.patrol, 0).length);
+				const gap = Math.min(0.32, 168 / along(layout.patrol, 0).length);
 				for (let i = 0; i < 3; i++) {
 					const at = lead * (1 - gap * 2) + i * gap;
 					const { x, y } = along(layout.patrol, at);
@@ -1080,17 +1121,17 @@ export function createScenery(
 				}
 			}
 
-			scene.at(layout.buried[1] - 40, () => {
+			scene.at(layout.buried[1] - 80, () => {
 				if (cardLeft > 0) return;
 				const [x, y] = [layout.buried[0] / 2, layout.buried[1] / 2];
-				for (let i = -3; i <= 3; i++) {
-					brush.rect(x + i, y + i * 0.6, 1, 1, "#c0604a");
-					brush.rect(x + i, y - i * 0.6, 1, 1, "#c0604a");
+				for (let i = -6; i <= 6; i++) {
+					brush.rect(x + i, y + i * 0.6, 2, 2, "#c0604a");
+					brush.rect(x + i, y - i * 0.6, 2, 2, "#c0604a");
 				}
 			});
 			for (const sign of signs) {
 				// The floating cubes hang in front of the ground their own sign stands on.
-				const foot = sign.id === "bloxed" && wideScene ? 960 : sign.y;
+				const foot = sign.id === "bloxed" && wideScene ? 1920 : sign.y;
 				scene.at(foot, () => {
 					brush.offset = depth.shift(sign.y, scene.camera);
 					drawSign(sign);
@@ -1124,7 +1165,7 @@ export function createScenery(
 				layout.buried[0] + depth.shift(layout.buried[1], scene.camera) * 2,
 				layout.buried[1],
 			];
-			if (cardLeft > 0 || Math.hypot(left - x, top - y) >= 34) return;
+			if (cardLeft > 0 || Math.hypot(left - x, top - y) >= 68) return;
 			cardTaps++;
 			if (cardTaps < 2) return;
 			cardLeft = 5;

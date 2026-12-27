@@ -32,7 +32,7 @@ export function along(path: Path, part: number) {
 const inEllipse = (x: number, y: number, radiusX: number, radiusY: number) =>
 	(x / radiusX) ** 2 + (y / radiusY) ** 2 < 1;
 
-/** One round deadpan face. `x` and `y` are world units where it touches the ground, `radius` is in picture pixels. */
+/** One round high-res deadpan face. `x` and `y` are world units where it touches the ground, `radius` is in picture pixels. */
 export function drawBruh(
 	brush: Brush,
 	x: number,
@@ -46,29 +46,32 @@ export function drawBruh(
 	const middleX = Math.round(x / 2);
 	const middleY = Math.round(y / 2 - radius * stretchY);
 	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-	const reachX = Math.ceil(radius * stretchX) + 1;
-	const reachY = Math.ceil(radius * stretchY) + 1;
-	const outline = 1 - 0.8 / radius;
-	const edge = outline - 1.1 / radius;
-	const eyeHeight = asleep ? 0.06 : 0.115;
+	const reachX = Math.ceil(radius * stretchX) + 2;
+	const reachY = Math.ceil(radius * stretchY) + 2;
+	const outline = 1 - Math.max(1.3, radius * 0.09) / radius;
+	const edge = outline - Math.max(1.8, radius * 0.12) / radius;
+	const eyeHeight = asleep ? 0.055 : 0.115;
 
 	const colorAt = (column: number, row: number) => {
 		const across = column / (radius * stretchX);
 		const down = row / (radius * stretchY);
 		const distance = Math.hypot(across, down);
-		if (distance > 1.07) return "";
-		if (distance > outline) return down < 0.2 ? "#8a5a22" : "#5f3a1c";
-		if (distance < 0.93) {
+		if (distance > 1.04) return "";
+		if (distance > outline) return down < 0.15 ? "#8a5a22" : "#5a361a";
+		if (distance < 0.92) {
 			const faceX = across * cos + down * sin;
 			const faceY = down * cos - across * sin;
 			if (inEllipse(Math.abs(faceX) - 0.35, faceY + 0.22, 0.2, eyeHeight))
 				return "#141210";
-			if (inEllipse(faceX, faceY - 0.3, 0.42, 0.09)) return "#ec5a4e";
+			if (inEllipse(faceX, faceY - 0.3, 0.42, 0.088))
+				return faceY > 0.33 ? "#c94238" : "#ec5a4e";
 		}
-		if (distance > edge && down < -0.3) return brush.rim;
+		if (distance > edge && down < -0.25) return brush.rim;
 		const shade = across * 0.45 + down;
-		if (shade > 0.86) return "#c98a30";
-		if (shade > 0.55) return "#e5b341";
+		if (shade > 0.92) return "#b87924";
+		if (shade > 0.72) return "#d49931";
+		if (shade > 0.48) return "#ecc045";
+		if (shade < -0.58 && distance < 0.82) return "#fff6be";
 		return "#fada5e";
 	};
 
@@ -96,14 +99,14 @@ export function drawSnore(
 ) {
 	for (let i = 0; i < 3; i++) {
 		const part = (time * 0.35 + i / 3) % 1;
-		const left = x + part * 9 * scale;
-		const top = y - part * 20 * scale;
-		const size = 2 + Math.round(part * 2 * scale);
+		const left = x + part * 18 * scale;
+		const top = y - part * 38 * scale;
+		const size = Math.round((4 + part * 4) * scale);
 		brush.faded(1 - part, () => {
-			brush.rect(left, top, size + 1, 1, "#fff");
-			for (let j = 1; j < size; j++)
-				brush.rect(left + size - j, top + j, 1, 1, "#fff");
-			brush.rect(left, top + size, size + 1, 1, "#fff");
+			brush.rect(left, top, size + 2, 2, "#fff");
+			for (let j = 2; j < size; j++)
+				brush.rect(left + size - j, top + j, 2, 1, "#fff");
+			brush.rect(left, top + size, size + 2, 2, "#fff");
 		});
 	}
 }
@@ -198,7 +201,7 @@ export function createResidents(scene: Scene) {
 		const room = length > depth.radius(path[0][1]) * 16;
 		for (const second of room ? [0, 1] : [0]) {
 			const hops = (i + second) % 2 === 1;
-			const speed = hops ? 30 : 38;
+			const speed = hops ? 60 : 76;
 			const offset = second ? 0.65 + rand() * 0.35 : rand() * 0.35;
 			const phase = thereAndBack((scene.time * speed) / length + offset);
 			const progress = phase.at;
@@ -219,8 +222,8 @@ export function createResidents(scene: Scene) {
 		[
 			layout.arch.x + Math.cos(archAround) * layout.arch.width,
 			Math.min(
-				layout.arch.y + 20,
-				layout.arch.y - Math.sin(archAround) * layout.arch.height + 2,
+				layout.arch.y + 40,
+				layout.arch.y - Math.sin(archAround) * layout.arch.height + 4,
 			),
 		],
 		{
@@ -279,7 +282,7 @@ export function createResidents(scene: Scene) {
 			breathe(bruh, -Math.sin(scene.time * 3 + bruh.nature * 9) * 0.04);
 			return;
 		}
-		const speed = bruh.hops ? 30 : 38;
+		const speed = bruh.hops ? 60 : 76;
 		const step =
 			(bruh.direction * speed * seconds) /
 			along(bruh.path, bruh.progress).length;
@@ -304,7 +307,7 @@ export function createResidents(scene: Scene) {
 		bruh.y = next.y;
 		if (bruh.hops) {
 			const height = Math.abs(Math.sin(scene.time * 5 + bruh.nature * 9));
-			bruh.hop = height * 16;
+			bruh.hop = height * 32;
 			breathe(bruh, -0.2 + 0.28 * height);
 			bruh.angle *= 0.9;
 		} else {
@@ -333,7 +336,7 @@ export function createResidents(scene: Scene) {
 		}
 		const around = Math.PI * (1.02 - bruh.progress * 1.04);
 		bruh.x = arch.x + Math.cos(around) * arch.width;
-		bruh.y = Math.min(arch.y + 20, arch.y - Math.sin(around) * arch.height + 2);
+		bruh.y = Math.min(arch.y + 40, arch.y - Math.sin(around) * arch.height + 4);
 	}
 
 	function hopLetters(bruh: Bruh, seconds: number) {
@@ -350,7 +353,7 @@ export function createResidents(scene: Scene) {
 		bruh.progress = Math.min(1, bruh.progress + seconds * 1.5);
 		bruh.x = from[0] + (to[0] - from[0]) * bruh.progress;
 		bruh.y = from[1] + (to[1] - from[1]) * bruh.progress;
-		bruh.hop = Math.sin(bruh.progress * Math.PI) * 44;
+		bruh.hop = Math.sin(bruh.progress * Math.PI) * 88;
 		breathe(bruh, 0.1);
 		bruh.angle = (to[0] > from[0] ? 1 : -1) * bruh.progress * TURN;
 		if (bruh.progress < 1) return;
@@ -371,14 +374,14 @@ export function createResidents(scene: Scene) {
 			bruh.direction = bruh.direction === 1 ? -1 : 1;
 		}
 		bruh.x = from + (to - from) * bruh.progress;
-		bruh.y = y - 8 + Math.sin(scene.time * 2) * 1.6;
+		bruh.y = y - 16 + Math.sin(scene.time * 2) * 3.2;
 		bruh.angle = Math.sin(scene.time * 2) * 0.12;
 		if (Math.random() < seconds * 5)
 			terrain.ripple(
 				bruh.x / 2 - bruh.direction * depth.radius(y),
-				bruh.y / 2 + 2,
+				bruh.y / 2 + 4,
 				0.35,
-				1,
+				2,
 			);
 	}
 
@@ -434,7 +437,7 @@ export function createResidents(scene: Scene) {
 	function draw(bruh: Bruh) {
 		const { brush } = scene;
 		const radius = depth.radius(footOf(bruh));
-		const slide = scene.lean * (60 + bruh.nature * 90);
+		const slide = scene.lean * (120 + bruh.nature * 180);
 		const x = bruh.x - slide;
 		const [middle, ground] = [x / 2, bruh.y / 2];
 
@@ -442,25 +445,26 @@ export function createResidents(scene: Scene) {
 			drawBruh(brush, bruh.x, bruh.y, radius, bruh.angle);
 			const [left, top, half] = [
 				Math.round(bruh.x / 2),
-				Math.round(ground) - 2,
-				Math.round(radius) + 3,
+				Math.round(ground) - 4,
+				Math.round(radius) + 6,
 			];
-			brush.rect(left - half, top, half * 2, 1, "#e0a25f");
-			brush.rect(left - half + 1, top + 1, half * 2 - 2, 2, "#8a4f35");
-			brush.rect(left - half + 3, top + 3, half * 2 - 6, 1, "#5b3030");
-			const oarBase = bruh.direction === 1 ? left - half - 2 : left + half - 2;
+			brush.rect(left - half - 1, top - 1, half * 2 + 2, 1, "#3b1f1a");
+			brush.rect(left - half, top, half * 2, 2, "#e0a25f");
+			brush.rect(left - half + 2, top + 2, half * 2 - 4, 4, "#8a4f35");
+			brush.rect(left - half + 5, top + 6, half * 2 - 10, 2, "#5b3030");
+			const oarBase = bruh.direction === 1 ? left - half - 4 : left + half - 4;
 			brush.rect(
-				oarBase + Math.sin(scene.time * 2.4) * 3,
-				top + 2,
-				4,
-				1,
+				oarBase + Math.sin(scene.time * 2.4) * 6,
+				top + 4,
+				8,
+				2,
 				"#f1d9a8",
 			);
 			return;
 		}
 
 		if (bruh.role !== "archRoller")
-			drawShadow(scene, x, bruh.y, radius * Math.max(0.3, 1 - bruh.hop / 60));
+			drawShadow(scene, x, bruh.y, radius * Math.max(0.3, 1 - bruh.hop / 120));
 		drawBruh(
 			brush,
 			x,
@@ -473,20 +477,23 @@ export function createResidents(scene: Scene) {
 		);
 
 		if (bruh.role === "lounger" && bruh.number < 2 && scene.sky.mix.day > 0.4) {
-			const [left, top] = [Math.round(middle), Math.round(ground - radius) - 3];
-			brush.rect(left - 8, top, 16, 1, "#141210");
-			for (const lens of [-7, 1])
-				brush.rect(left + lens, top + 1, 6, 2, "#141210");
-			for (const glint of [-6, 2])
-				brush.rect(left + glint, top + 1, 1, 1, "#8fb7ff");
+			const [left, top] = [Math.round(middle), Math.round(ground - radius) - 6];
+			brush.rect(left - 16, top, 32, 2, "#141210");
+			for (const lens of [-14, 2])
+				brush.rect(left + lens, top + 2, 12, 4, "#141210");
+			for (const glint of [-12, 4]) {
+				brush.rect(left + glint, top + 2, 3, 2, "#8fb7ff");
+				brush.rect(left + glint + 1, top + 4, 2, 1, "#d8e8ff");
+			}
 		}
 		if (bruh.asleep && bruh.stare <= 0)
 			drawSnore(brush, scene.time, middle + radius, ground - radius);
 		if (bruh.role === "reader") {
-			const [left, top] = [middle - radius - 3, ground - 7];
-			brush.rect(left - 3, top, 8, 6, "#2c47d7");
-			brush.rect(left - 2, top + 1, 6, 3, "#faf6ee");
-			brush.rect(left + 1, top, 1, 6, "#1b2c86");
+			const [left, top] = [middle - radius - 6, ground - 14];
+			brush.rect(left - 7, top - 1, 18, 14, "#141e66");
+			brush.rect(left - 6, top, 16, 12, "#2c47d7");
+			brush.rect(left - 4, top + 2, 12, 6, "#faf6ee");
+			brush.rect(left + 1, top, 2, 12, "#1b2c86");
 		}
 	}
 
@@ -533,7 +540,7 @@ export function createResidents(scene: Scene) {
 		live(seconds: number) {
 			for (const bruh of bruhs) {
 				live(bruh, seconds);
-				if (bruh.y / 2 > scene.top - 20 && bruh.y / 2 < scene.bottom + 40)
+				if (bruh.y / 2 > scene.top - 40 && bruh.y / 2 < scene.bottom + 80)
 					scene.at(footOf(bruh), () => draw(bruh));
 			}
 		},
@@ -554,15 +561,15 @@ export function createResidents(scene: Scene) {
 			for (let i = layout.kind === "wide" ? 46 : 34; i > 0; i--) {
 				const [top, bottom] = [scene.top * 2, scene.bottom * 2];
 				falling.push({
-					x: random(20, layout.width - 20),
-					y: top - random(20, 700),
-					speedX: random(-30, 30),
+					x: random(40, layout.width - 40),
+					y: top - random(40, 1400),
+					speedX: random(-60, 60),
 					speedY: 0,
 					floor: Math.min(
-						layout.height - 8,
+						layout.height - 16,
 						Math.max(
-							layout.horizon + 40,
-							random(top + (bottom - top) * 0.45, bottom - 10),
+							layout.horizon + 80,
+							random(top + (bottom - top) * 0.45, bottom - 20),
 						),
 					),
 					angle: random(0, 6),
@@ -575,25 +582,25 @@ export function createResidents(scene: Scene) {
 			const { brush } = scene;
 			for (let i = falling.length - 1; i >= 0; i--) {
 				const bruh = falling[i];
-				bruh.speedY += 640 * seconds;
-				bruh.speedX -= scene.lean * 300 * seconds;
+				bruh.speedY += 1280 * seconds;
+				bruh.speedX -= scene.lean * 600 * seconds;
 				bruh.y += bruh.speedY * seconds;
 				bruh.x += bruh.speedX * seconds;
 				const radius = depth.radius(bruh.floor);
 				bruh.angle += (bruh.speedX * seconds) / (radius * 2);
 				if (bruh.y >= bruh.floor) {
 					bruh.y = bruh.floor;
-					if (Math.abs(bruh.speedY) > 60) {
+					if (Math.abs(bruh.speedY) > 120) {
 						const [x, y] = [
 							bruh.x / 2 - depth.shift(bruh.floor, scene.camera),
 							bruh.floor / 2,
 						];
 						if (terrain.isWater(x, y)) {
-							terrain.ripple(x, y, 4, 3);
-							scene.sparkle(bruh.x / 2, y, "#d8f4ec", 5);
+							terrain.ripple(x, y, 4, 6);
+							scene.sparkle(bruh.x / 2, y, "#d8f4ec", 7);
 						}
 						bruh.speedY *= -0.5;
-						bruh.speedX += random(-50, 50);
+						bruh.speedX += random(-100, 100);
 					} else bruh.speedY = 0;
 				}
 				bruh.left -= seconds;
@@ -601,7 +608,7 @@ export function createResidents(scene: Scene) {
 					falling.splice(i, 1);
 					continue;
 				}
-				const squeeze = Math.min(1, Math.abs(bruh.speedY) / 500) * 0.12;
+				const squeeze = Math.min(1, Math.abs(bruh.speedY) / 1000) * 0.12;
 				brush.faded(Math.min(1, bruh.left * 2), () =>
 					drawBruh(
 						brush,

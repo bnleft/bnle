@@ -52,7 +52,7 @@ type Crumb = {
 /** The part of the painting that is on screen, with some to spare. */
 type Window = { top: number; bottom: number; left: number; right: number };
 
-const MOST_CRUMBS = 3500;
+const MOST_CRUMBS = 4500;
 const css = (color: number) =>
 	`rgb(${color & 255} ${(color >> 8) & 255} ${(color >> 16) & 255})`;
 const smooth = (part: number) => part * part * (3 - 2 * part);
@@ -76,7 +76,6 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	const height = layout.height / 2;
 	const groundSize = width * height;
 	const sheetHeight = art.objectNumbers.naturalHeight;
-	const size = groundSize + width * sheetHeight;
 
 	const read = (image: HTMLImageElement) => {
 		const reader = surface(width, image.naturalHeight);
@@ -85,22 +84,31 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			reader.getImageData(0, 0, width, image.naturalHeight).data.buffer,
 		);
 	};
-	// Plain loops from here on: there are over a million pixels, and callbacks make visitors wait.
+	// Plain loops from here on: there are millions of pixels, and callbacks make visitors wait.
 	const numbers = new Uint8Array(width * sheetHeight);
 	const numberColors = read(art.objectNumbers);
-	for (let i = 0; i < numbers.length; i++)
-		numbers[i] = Math.round((numberColors[i] & 255) / 5);
+	const sheetToIndex = new Int32Array(width * sheetHeight);
+	let objectPixels = 0;
+	for (let i = 0; i < numbers.length; i++) {
+		const id = Math.round((numberColors[i] & 255) / 5);
+		numbers[i] = id;
+		sheetToIndex[i] = id ? groundSize + objectPixels++ : -1;
+	}
+	const size = groundSize + objectPixels;
 	const material = new Uint8Array(size);
 	const materialColors = read(art.materials);
 	for (let i = 0; i < groundSize; i++)
 		material[i] = Math.round((materialColors[i] & 255) / 30);
-	for (let i = 0; i < numbers.length; i++)
-		if (numbers[i]) material[groundSize + i] = SOLID;
+	material.fill(SOLID, groundSize);
 
 	const painting = (light: Light, layers: { ground: Lit; objects: Lit }) => {
 		const colors = new Uint32Array(size);
 		colors.set(read(layers.ground[light]));
-		colors.set(read(layers.objects[light]), groundSize);
+		const objColors = read(layers.objects[light]);
+		for (let i = 0; i < numbers.length; i++) {
+			const idx = sheetToIndex[i];
+			if (idx >= 0) colors[idx] = objColors[i];
+		}
 		return colors;
 	};
 	const paintings: Record<Light, Uint32Array> = {
@@ -144,7 +152,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				for (let column = 0; column < w; column++) {
 					const place = (sheetY + row) * width + sheetX + column;
 					if (numbers[place] === i + 1)
-						pixels.push(row * w + column, groundSize + place);
+						pixels.push(row * w + column, sheetToIndex[place]);
 				}
 			}
 			return {
@@ -169,6 +177,8 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	const groundSurface = surface(width, height);
 	const groundImage = groundSurface.createImageData(width, height);
 	const groundColors = new Uint32Array(groundImage.data.buffer);
+	let groundDirty = true;
+	let lastWin = { top: -1, bottom: -1, left: -1, right: -1 };
 
 	// ---- light
 
@@ -201,6 +211,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		}
 		for (const { home } of crumbs) if (missing[home]) shown[home] = hole(home);
 		for (const thing of things) thing.changed = true;
+		groundDirty = true;
 	}
 
 	// ---- places
@@ -224,7 +235,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				continue;
 			const place = (thing.sheetY + top) * width + thing.sheetX + left;
 			if (numbers[place] === thing.number)
-				return { index: groundSize + place, thing };
+				return { index: sheetToIndex[place], thing };
 		}
 		const left = Math.max(
 			0,
@@ -235,7 +246,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 
 	/** The foot line of whatever is painted at a spot, looking a few rows down too. */
 	function footAt(x: number, y: number) {
-		for (const down of [0, 3, 6, 10]) {
+		for (const down of [0, 6, 12, 20]) {
 			const thing = under(x, y + down, 0).thing;
 			if (thing) return thing.foot;
 		}
@@ -268,18 +279,59 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		return { x: index % width, y: Math.floor(index / width) };
 	}
 
-	// ---- water and grass
+	// ---- water and grass (wave PDE runs at half resolution so 2x HD stays 60fps)
 
-	const level = new Float32Array(groundSize);
-	const speed = new Float32Array(groundSize);
+	const waveW = (width + 1) >> 1;
+	const waveH = (height + 1) >> 1;
+	const waveSize = waveW * waveH;
+	const waveWater = new Uint8Array(waveSize);
+	for (let n = 0; n < water.length; n++) {
+		const i = water[n];
+		const y = Math.floor(i / width);
+		const x = i - y * width;
+		waveWater[(y >> 1) * waveW + (x >> 1)] = 1;
+	}
+	const waterCells = (() => {
+		const found = new Int32Array(waveSize);
+		let count = 0;
+		for (let hy = 1; hy < waveH - 1; hy++) {
+			const row = hy * waveW;
+			for (let hx = 1; hx < waveW - 1; hx++) {
+				if (waveWater[row + hx]) found[count++] = row + hx;
+			}
+		}
+		return found.slice(0, count);
+	})();
+	const level = new Float32Array(waveSize);
+	const speed = new Float32Array(waveSize);
+
+	function waveRowStart(row: number) {
+		let [low, high] = [0, waterCells.length];
+		const target = row * waveW;
+		while (low < high) {
+			const middle = (low + high) >> 1;
+			if (waterCells[middle] < target) low = middle + 1;
+			else high = middle;
+		}
+		return low;
+	}
 
 	/** Push the water down or up around a spot. `x` is where it is in the painting, not on screen. */
-	function ripple(x: number, y: number, push: number, radius = 2) {
-		const [column, row] = [Math.floor(x), Math.floor(y)];
-		for (let j = -radius; j <= radius; j++) {
-			for (let i = -radius; i <= radius; i++) {
-				if (i * i + j * j <= radius * radius && isWater(column + i, row + j))
-					level[(row + j) * width + column + i] += push;
+	function ripple(x: number, y: number, push: number, radius = 4) {
+		const [cx, cy] = [Math.floor(x) >> 1, Math.floor(y) >> 1];
+		const r = Math.max(1, Math.round(radius / 2));
+		for (let j = -r; j <= r; j++) {
+			const hy = cy + j;
+			if (hy <= 0 || hy >= waveH - 1) continue;
+			for (let i = -r; i <= r; i++) {
+				const hx = cx + i;
+				if (
+					hx > 0 &&
+					hx < waveW - 1 &&
+					i * i + j * j <= r * r &&
+					waveWater[hy * waveW + hx]
+				)
+					level[hy * waveW + hx] += push;
 			}
 		}
 	}
@@ -287,6 +339,11 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 	/** Sines along the columns, worked out once a step. Doing it for every pixel is slow. */
 	const swellSin = new Float32Array(width);
 	const swellCos = new Float32Array(width);
+	const windSin1 = new Float32Array(width);
+	const windCos1 = new Float32Array(width);
+	const windSin2 = new Float32Array(width);
+	const windCos2 = new Float32Array(width);
+	let flowParity = 0;
 
 	function flow(
 		time: number,
@@ -294,49 +351,70 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		pointer: { x: number; y: number; over: boolean },
 		camera: number,
 	) {
+		groundDirty = true;
+		flowParity ^= 1;
+		const t1 = time * 1.5;
+		const t2 = time * 0.55;
 		for (let x = from; x < to; x++) {
-			const bow = Math.sin(x * 0.045 + time * 0.5) * 1.6;
+			const bow = Math.sin(x * 0.0225 + time * 0.5) * 1.6;
 			swellSin[x] = Math.sin(bow);
 			swellCos[x] = Math.cos(bow);
+			const a1 = x * 0.026 - t1;
+			windSin1[x] = Math.sin(a1);
+			windCos1[x] = Math.cos(a1);
+			const a2 = x * 0.0085 - t2;
+			windSin2[x] = Math.sin(a2);
+			windCos2[x] = Math.cos(a2);
 		}
-		const first = rowStart(water, Math.max(0, top - 4));
-		const last = rowStart(water, bottom + 4);
-		for (let n = first; n < last; n++) {
-			const i = water[n];
-			const x = i % width;
-			if (x < from || x >= to) continue;
+		const hFrom = from >> 1;
+		const hTo = (to + 1) >> 1;
+		const wFirst = waveRowStart(Math.max(1, (top - 8) >> 1));
+		const wLast = waveRowStart(Math.min(waveH - 1, ((bottom + 8) >> 1) + 1));
+		for (let n = wFirst; n < wLast; n++) {
+			const i = waterCells[n];
+			const hx = i % waveW;
+			if (hx < hFrom || hx >= hTo) continue;
 			const own = level[i];
-			const left = material[i - 1] === WATER ? level[i - 1] : own;
-			const right = material[i + 1] === WATER ? level[i + 1] : own;
-			const above = material[i - width] === WATER ? level[i - width] : own;
-			const below = material[i + width] === WATER ? level[i + width] : own;
+			const left = waveWater[i - 1] ? level[i - 1] : own;
+			const right = waveWater[i + 1] ? level[i + 1] : own;
+			const above = waveWater[i - waveW] ? level[i - waveW] : own;
+			const below = waveWater[i + waveW] ? level[i + waveW] : own;
 			speed[i] =
 				(speed[i] + (left + right + above + below - 4 * own) * 0.24) * 0.982;
 		}
-		for (let n = first; n < last; n++) {
-			const i = water[n];
-			const x = i % width;
-			if (x >= from && x < to) level[i] = (level[i] + speed[i]) * 0.996;
+		for (let n = wFirst; n < wLast; n++) {
+			const i = waterCells[n];
+			const hx = i % waveW;
+			if (hx >= hFrom && hx < hTo) level[i] = (level[i] + speed[i]) * 0.996;
 		}
+
+		const first = rowStart(water, Math.max(0, top - 4));
+		const last = rowStart(water, bottom + 4);
 		let [row, rowSin, rowCos] = [-1, 0, 0];
 		for (let n = first; n < last; n++) {
 			const i = water[n];
-			const y = Math.floor(i / width);
+			const y = (i / width) | 0;
+			if ((y & 1) !== flowParity) continue;
 			const x = i - y * width;
 			if (x < from || x >= to) continue;
 			if (y !== row) {
 				row = y;
-				rowSin = Math.sin(time * 1.5 + y * 0.42);
-				rowCos = Math.cos(time * 1.5 + y * 0.42);
+				rowSin = Math.sin(t1 + y * 0.21);
+				rowCos = Math.cos(t1 + y * 0.21);
 			}
-			const slopeX = level[i - 1] - level[i + 1];
-			const slopeY = level[i - width] - level[i + width];
+			const hi = (y >> 1) * waveW + (x >> 1);
+			const slopeX =
+				hi > waveW && hi < waveSize - waveW ? level[hi - 1] - level[hi + 1] : 0;
+			const slopeY =
+				hi > waveW && hi < waveSize - waveW
+					? level[hi - waveW] - level[hi + waveW]
+					: 0;
 			const swell = rowSin * swellCos[x] + rowCos * swellSin[x];
 			const bendX = Math.max(
-				-6,
-				Math.min(6, Math.round(swell * 0.95 + slopeX * 2.2)),
+				-10,
+				Math.min(10, Math.round((swell * 0.95 + slopeX * 2.2) * 2)),
 			);
-			const bendY = Math.max(-5, Math.min(5, Math.round(slopeY * 1.8)));
+			const bendY = Math.max(-8, Math.min(8, Math.round(slopeY * 3.6)));
 			let source = i + bendX + bendY * width;
 			if (
 				source < 0 ||
@@ -358,19 +436,30 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 
 		const pointerX = pointer.x - depth.shift(pointer.y * 2, camera);
 		const lastBlade = rowStart(grass, bottom);
+		let [gRow, gs1, gc1, gs2, gc2] = [-1, 0, 0, 0, 0];
 		for (let n = rowStart(grass, top); n < lastBlade; n++) {
 			const i = grass[n];
-			const y = Math.floor(i / width);
+			const y = (i / width) | 0;
+			if ((y & 1) !== flowParity) continue;
 			const x = i - y * width;
 			if (x < from || x >= to || missing[i]) continue;
+			if (y !== gRow) {
+				gRow = y;
+				gs1 = Math.sin(y * 0.015);
+				gc1 = Math.cos(y * 0.015);
+				gs2 = Math.sin(y * 0.0055);
+				gc2 = Math.cos(y * 0.0055);
+			}
 			const wind =
-				Math.sin(x * 0.052 - time * 1.5 + y * 0.03) +
-				Math.sin(x * 0.017 - time * 0.55 + y * 0.011);
-			let bend = wind > 1.05 ? 1 : wind < -1.45 ? -1 : 0;
+				windSin1[x] * gc1 +
+				windCos1[x] * gs1 +
+				windSin2[x] * gc2 +
+				windCos2[x] * gs2;
+			let bend = wind > 1.05 ? 2 : wind < -1.45 ? -2 : 0;
 			const awayX = x - pointerX;
 			const awayY = y - pointer.y;
-			if (pointer.over && awayX * awayX + awayY * awayY < 90)
-				bend = awayX > 0 ? -2 : 2;
+			if (pointer.over && awayX * awayX + awayY * awayY < 360)
+				bend = awayX > 0 ? -4 : 4;
 			const source = i + bend;
 			shown[i] =
 				material[source] === GRASS && !missing[source]
@@ -427,6 +516,7 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				missing[index] = 1;
 				shown[index] = hole(index);
 				if (thing) thing.changed = true;
+				else groundDirty = true;
 				loose++;
 				const foot = thing ? thing.foot : row * 2;
 				crumbs.push({
@@ -437,13 +527,13 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					foot,
 					x: column,
 					y: row,
-					speedX: i * 4 + random(-26, 26),
-					speedY: -random(30, 95),
+					speedX: i * 4 + random(-46, 46),
+					speedY: -random(55, 170),
 					floor: Math.min(
 						height - 2,
 						thing
-							? Math.max(row + 2, foot / 2 + random(0, 9))
-							: row + random(3, 20),
+							? Math.max(row + 4, foot / 2 + random(0, 18))
+							: row + random(6, 36),
 					),
 					state: "flying",
 					progress: 0,
@@ -474,8 +564,8 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		for (let n = crumbs.length - 1; n >= 0; n--) {
 			const crumb = crumbs[n];
 			if (crumb.state === "flying") {
-				crumb.speedY += 230 * seconds;
-				crumb.speedX -= lean * 260 * seconds;
+				crumb.speedY += 440 * seconds;
+				crumb.speedX -= lean * 500 * seconds;
 				crumb.x += crumb.speedX * seconds;
 				crumb.y += crumb.speedY * seconds;
 				if (crumb.speedY > 0 && crumb.y >= crumb.floor) {
@@ -483,9 +573,9 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 					crumb.y = crumb.floor;
 					const inPainting = crumb.x - depth.shift(crumb.y * 2, camera);
 					if (isWater(inPainting, crumb.y)) {
-						ripple(inPainting, crumb.y, 0.7, 1);
+						ripple(inPainting, crumb.y, 0.7, 2);
 						crumb.state = "sunk";
-					} else if (crumb.speedY > 45) {
+					} else if (crumb.speedY > 85) {
 						crumb.speedY *= -0.32;
 						crumb.speedX *= 0.5;
 					} else crumb.state = "lying";
@@ -493,8 +583,8 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			} else if (
 				mending &&
 				crumb.state !== "returning" &&
-				sentHome < 9 &&
-				Math.random() < 0.35
+				sentHome < 24 &&
+				Math.random() < 0.45
 			) {
 				crumb.state = "returning";
 				crumb.fromX = crumb.x;
@@ -508,18 +598,19 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 				crumb.x =
 					crumb.fromX +
 					(crumb.homeX + depth.shift(crumb.foot, camera) - crumb.fromX) * part +
-					arc * 8 * Math.sin(crumb.home);
-				crumb.y = crumb.fromY + (crumb.homeY - crumb.fromY) * part - arc * 14;
+					arc * 16 * Math.sin(crumb.home);
+				crumb.y = crumb.fromY + (crumb.homeY - crumb.fromY) * part - arc * 28;
 				if (crumb.progress === 1) {
 					missing[crumb.home] = 0;
 					shown[crumb.home] = base[crumb.home];
 					if (crumb.thing) crumb.thing.changed = true;
+					else groundDirty = true;
 					crumbs.splice(n, 1);
 					continue;
 				}
 			}
 			if (crumb.state !== "sunk")
-				brush.rect(crumb.x, crumb.y, 1, 1, crumb.color);
+				brush.rect(crumb.x, crumb.y, 2, 2, crumb.color);
 		}
 		if (!crumbs.length) crater = null;
 	}
@@ -528,16 +619,28 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 
 	/** Copy the living pixels onto the canvases they are drawn from. */
 	function refresh({ top, bottom, left, right }: Window) {
-		groundColors.set(shown.subarray(top * width, bottom * width), top * width);
-		groundSurface.putImageData(
-			groundImage,
-			0,
-			0,
-			left,
-			top,
-			right - left,
-			bottom - top,
-		);
+		const moved =
+			top < lastWin.top ||
+			bottom > lastWin.bottom ||
+			left < lastWin.left ||
+			right > lastWin.right;
+		if (groundDirty || moved) {
+			groundColors.set(
+				shown.subarray(top * width, bottom * width),
+				top * width,
+			);
+			groundSurface.putImageData(
+				groundImage,
+				0,
+				0,
+				left,
+				top,
+				right - left,
+				bottom - top,
+			);
+			groundDirty = false;
+			lastWin = { top, bottom, left, right };
+		}
 		for (const thing of things) {
 			if (!thing.changed || thing.y >= bottom || thing.y + thing.height <= top)
 				continue;
@@ -554,6 +657,8 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		target: Surface,
 		top: number,
 		bottom: number,
+		left: number,
+		right: number,
 		camera: number,
 	) {
 		const { canvas } = groundSurface;
@@ -562,8 +667,23 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 			let end = row + 1;
 			while (end < bottom && depth.shift(end * 2, camera) === slide) end++;
 			const rows = end - row;
-			target.drawImage(canvas, 0, row, width, rows, slide, row, width, rows);
-			if (slide) {
+			const srcLeft = Math.max(0, left - slide);
+			const srcRight = Math.min(width, right - slide);
+			if (srcRight > srcLeft) {
+				const span = srcRight - srcLeft;
+				target.drawImage(
+					canvas,
+					srcLeft,
+					row,
+					span,
+					rows,
+					srcLeft + slide,
+					row,
+					span,
+					rows,
+				);
+			}
+			if (slide && (left < slide || right > width + slide)) {
 				// Past the edge of the painting the ground carries on as a mirror image.
 				const gap = Math.abs(slide);
 				target.save();
@@ -576,8 +696,18 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		}
 	}
 
-	const visible = (top: number, bottom: number) =>
-		things.filter((thing) => thing.y < bottom && thing.y + thing.height > top);
+	const visible = (
+		top: number,
+		bottom: number,
+		left = 0,
+		right = width,
+		camera = 0,
+	) =>
+		things.filter((thing) => {
+			if (thing.y >= bottom || thing.y + thing.height <= top) return false;
+			const x = thing.x + depth.shift(thing.foot, camera);
+			return x < right && x + thing.width > left;
+		});
 
 	return {
 		things,
@@ -609,7 +739,10 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		/** For checks. */
 		count: () => ({
 			missing: missing.reduce((sum, one) => sum + one, 0),
-			wave: water.reduce((most, i) => Math.max(most, Math.abs(level[i])), 0),
+			wave: waterCells.reduce(
+				(most, i) => Math.max(most, Math.abs(level[i])),
+				0,
+			),
 		}),
 	};
 }

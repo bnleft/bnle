@@ -3,19 +3,26 @@
 usage: layers.py wide|tall   (after scenes.py; writes src/assets/world/)
 """
 import json,os,sys,numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 WHICH=sys.argv[1];k={'wide':'d','tall':'p'}[WHICH];BLD='.build';DST=f'../src/assets/world/{WHICH}';os.makedirs(DST,exist_ok=True)
 LIGHT={'s':'sunset','d':'day','n':'night'}
 # F: picture pixels for each painted pixel, as in scenes.py. Every place below is in painted pixels.
-F={'d':.75,'p':.5}[k];z=lambda v:int(round(v*F));world=lambda y:round(y*F*2)
-QUALITY={'d':80,'p':90}[k]
+F={'d':1.5,'p':1.0}[k];z=lambda v:int(round(v*F));world=lambda y:round(y*F*2)
+QUALITY={'d':78,'p':82}[k]
+def resample(im,w,h,sharp=135):
+    if im.size==(w,h):return im
+    if w>im.size[0] or h>im.size[1]:
+        return im.resize((w,h),Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2,percent=sharp,threshold=3))
+    return im.resize((w,h),Image.BOX)
 ld=lambda p:np.asarray(Image.open(p).convert('RGB')).astype(int)
 C=dict(red=(255,0,0),green=(0,255,0),blue=(0,0,255),yellow=(255,255,0),magenta=(255,0,255),cyan=(0,255,255),white=(255,255,255),orange=(255,128,0),purple=(128,0,255),pink=(255,128,192),tree=(0,128,0),gray=(128,128,128),brown=(128,64,0),black=(0,0,0))
 N=list(C);P=np.array([C[n] for n in N])
 def cls(f):   # which colour each picture pixel is mostly painted in
     a=ld(f'source/{f}.jpg');h,w=z(a.shape[0]),z(a.shape[1]);q=np.argmin(((a[:,:,None]-P[None,None])**2).sum(-1),-1)
-    share=np.stack([np.asarray(Image.fromarray(((q==i)*255.).astype('float32')).resize((w,h),Image.BOX)) for i in range(len(N))],-1)
+    if (h,w)==a.shape[:2]:return q
+    filt=Image.BILINEAR if F>=1 else Image.BOX
+    share=np.stack([np.asarray(Image.fromarray(((q==i)*255.).astype('float32')).resize((w,h),filt)) for i in range(len(N))],-1)
     share[...,-1]*=.9;return share.argmax(-1)
 def pick(m,names):   # colour index map -> dict name -> mask
     return {v:m==N.index(c) for c,v in names.items()}
@@ -31,13 +38,13 @@ if k=='d':
     M['fence'][z(670):,z(680):z(840)]=False    # the bridge stays on the ground, people walk on it
     base={'beach':world(554),'pad':world(513),'dome':world(550)}
 else:
-    W,H,HZ=378,1194,257;A=cls('sg-p1');B=cls('sg-p2');M={}
+    W,H,HZ=z(756),z(2388),int(np.ceil(514*F));A=cls('sg-p1');B=cls('sg-p2');M={}
     def put(n,m,y0):
         q=M.setdefault(n,np.zeros((H,W),bool));q[y0:y0+m.shape[0]]|=m
     a=pick(A,dict(white='letters',blue='book',purple='post',brown='fence'))
-    for n,m in a.items():m=m.copy();m[(660 if n=='fence' else 622):]=False;put(n,m,0)
+    for n,m in a.items():m=m.copy();m[(z(1320) if n=='fence' else z(1244)):]=False;put(n,m,0)
     b=pick(B,dict(magenta='arch',yellow='shop',red='cubes',orange='mill',gray='dome',blue='flag'))
-    for n,m in b.items():m=m.copy();m[:100]=False;put(n,m,522)
+    for n,m in b.items():m=m.copy();m[:z(200)]=False;put(n,m,z(1044))
 SPLIT={'house','tree','fence','flag','letters'} if k=='p' else {'house','tree','fence'}
 crumb=(F/.5)**2
 objs=[];ids=np.zeros((H,W),np.uint8)
@@ -46,7 +53,7 @@ for n,m in M.items():
     lab,c=nd.label(m,np.ones((3,3)));sz=nd.sum(m,lab,range(c+1))/crumb
     parts=[]
     if n=='letters' and k=='p':
-        cy=nd.center_of_mass(m,lab,range(1,c+1));lo=np.isin(lab,[i+1 for i in range(c) if cy[i][0]>370 and sz[i+1]>12]);hi=m&~lo
+        cy=nd.center_of_mass(m,lab,range(1,c+1));lo=np.isin(lab,[i+1 for i in range(c) if cy[i][0]>z(740) and sz[i+1]>12]);hi=m&~lo
         parts=[('letters',hi),('letters2',lo)]
     elif n in SPLIT:parts=[(n,lab==i) for i in range(1,c+1) if sz[i]>40]
     else:least=max(12,sz[1:].max()*{'post':.05,'letters':.1,'mill':.5,'dome':.1,'book':.1,'shop':.1,'hut':.1}.get(n,0));parts=[(n,np.isin(lab,[i for i in range(1,c+1) if sz[i]>least]))]
@@ -55,7 +62,7 @@ for n,m in M.items():
         ys,xs=np.where(q);objs.append([nm,q,int(base.get(nm,ys.max()*2+2)),[int(xs.min()),int(ys.min()),int(xs.max()-xs.min()+1),int(ys.max()-ys.min()+1)]])
 if k=='p':
     for o in objs:
-        if o[0]=='letters':o[2]=748
+        if o[0]=='letters':o[2]=world(748)
 objs.sort(key=lambda o:o[2])
 for i,o in enumerate(objs):ids[o[1]]=i+1
 mat=np.round(np.asarray(Image.open(f'{BLD}/{k}-mat.png')).astype(float)/30).astype(int)
@@ -128,7 +135,7 @@ def rim(im,mask,middle,t):
 def stone(im,mask,t):
     """The name has to stand out: brighter fronts, darker sides, and an ink line around every letter."""
     im=np.clip((im-150)*1.35+150+{'d':26,'s':18,'n':14}[t],0,255)*{'d':(1,1,.97),'s':(1,.93,.82),'n':(1.02,1.02,1.04)}[t]
-    ink=mask&~nd.binary_erosion(mask,iterations=1,border_value=0);im[ink]=im[ink]*.25+np.array((35,30,52))*.75;return np.clip(im,0,255)
+    ink=mask&~nd.binary_erosion(mask,iterations=2 if F>1 else 1,border_value=0);im[ink]=im[ink]*.25+np.array((35,30,52))*.75;return np.clip(im,0,255)
 
 def tidy(full):
     """Paint over what the windmill left behind on the hill, and let the shadows follow the bigger letters."""
@@ -148,9 +155,9 @@ for o in objs:
     if o[0] in('arch','beach','palm','hut','letters','letters2'):lamps[o[1]]=0
 xs=np.arange(W);sea=nd.binary_dilation(M['letters'],iterations=5) if k=='d' else None
 if k=='d':gm[(Y>=HZ)&(Y<z(462))&sea]=2
-cut=lambda full,b:np.asarray(Image.fromarray(full[b['rows']][:,b['x0']:b['x1']][b['near'][0],b['near'][1]]).resize((b['w'],b['h']),Image.BOX)).astype(float)
+cut=lambda full,b:np.asarray(resample(Image.fromarray(full[b['rows']][:,b['x0']:b['x1']][b['near'][0],b['near'][1]]),b['w'],b['h'],sharp=125)).astype(float)
 for t in 'sdn':
-    src=Image.open(f'{BLD}/full-{k}-{t}.png');lo=np.asarray(src.resize((W,H),Image.BOX)).astype(float)
+    src=Image.open(f'{BLD}/full-{k}-{t}.png');lo=np.asarray(resample(src,W,H)).astype(float)
     g=lo[idx[0],idx[1]];soft=nd.gaussian_filter(g,(2.4*F,5*F,0));g=np.where(on[...,None],g*.45+soft*.55,g);g=np.where(grow[...,None],g,lo)
     if k=='d':
         for y in range(HZ,z(462)):   # calm sea behind the name
@@ -201,7 +208,7 @@ for t in 'sdn':
     Image.fromarray(q.astype('uint8')).save(f'{DST}/sky-{LIGHT[t]}.webp',quality=92,method=6)
     c=np.asarray(Image.open(f'{BLD}/{k}-cloud-{t}.webp').convert('RGBA'));ix=nd.distance_transform_edt(obad,sampling=(1.6,1),return_distances=False,return_indices=True);c=np.where(obad[...,None],c[ix[0],ix[1]],c)
     if t=='d':c=np.dstack([np.where(c[...,3:]>0,sunny(c[...,:3]),0),c[...,3]])
-    Image.fromarray(c.astype('uint8'),'RGBA').save(f'{DST}/cloud-{LIGHT[t]}.webp',lossless=True,method=6)
+    Image.fromarray(c.astype('uint8'),'RGBA').save(f'{DST}/cloud-{LIGHT[t]}.webp',quality=86,method=6)
 
 # ---- close-up plants, keyed off magenta
 
@@ -209,8 +216,8 @@ a=ld('source/fg.jpg');key=(a[...,0]>150)&(a[...,2]>150)&(a[...,1]<110);al=nd.bin
 cuts=[(0,300,.60),(300,530,.54),(535,850,.54),(850,1035,.54),(1035,1344,.60)];ims=[]
 for x0,x1,f in cuts:
     f*=F;q=a[380:750,x0:x1].astype(float);m=al[380:750,x0:x1].astype(float);m[q[...,0]-q[...,1]>90]*=(q[...,2][q[...,0]-q[...,1]>90]<90)
-    w,h=round((x1-x0)*f),round(370*f);pm=np.dstack([Image.fromarray(np.float32(q[...,c]*m)).resize((w,h),Image.BOX) for c in range(3)]);ma=np.asarray(Image.fromarray(np.float32(m)).resize((w,h),Image.BOX))
+    w,h=round((x1-x0)*f),round(370*f);pm=np.dstack([Image.fromarray(np.float32(q[...,c]*m)).resize((w,h),Image.LANCZOS) for c in range(3)]);ma=np.asarray(Image.fromarray(np.float32(m)).resize((w,h),Image.LANCZOS))
     rgb=pm/np.maximum(ma,.01)[...,None];ims.append(np.dstack([np.clip(rgb,0,255),(ma>.5)*255]).astype('uint8'))
 HH=max(i.shape[0] for i in ims);sheet=np.zeros((HH,sum(i.shape[1] for i in ims),4),'uint8');meta=[]
 for i in ims:sheet[HH-i.shape[0]:,x:x+i.shape[1]]=i;meta.append([x,i.shape[1]]);x+=i.shape[1]
-Image.fromarray(sheet).save(f'{DST}/plants.webp',lossless=True,method=6);json.dump({'height':HH,'plants':meta},open(f'{DST}/plants.json','w'))
+Image.fromarray(sheet).save(f'{DST}/plants.webp',quality=88,method=6);json.dump({'height':HH,'plants':meta},open(f'{DST}/plants.json','w'))

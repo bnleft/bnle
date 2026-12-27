@@ -68,13 +68,94 @@ const LETTERS: Record<string, [drop: number, rows: string]> = {
 	".": [6, "## ##"],
 	"-": [4, "#### ####"],
 };
-const SPACE = 4;
+const SPACE = 7;
 
 /** Characters with no pixel shape. A name with any of these would have gaps on its sign. */
 export const missingLetters = (text: string) =>
 	[...text].filter((letter) => letter !== " " && !LETTERS[letter]);
 
-/** Hand every pixel of a word to `draw`. Returns where the next letter would start. */
+/** Smooth 2x EPX upscale of a 1-bit glyph: crisp 1px diagonals and curved bowls without blocky 2x2 stair-steps. */
+const cache = new Map<string, [drop: number, rows: string[]]>();
+function hiRes(letter: string): [number, string[]] | undefined {
+	const hit = cache.get(letter);
+	if (hit) return hit;
+	const shape = LETTERS[letter];
+	if (!shape) return undefined;
+	const [drop, raw] = shape;
+	const lines = raw.split(" ");
+	const [h, w] = [lines.length, lines[0]?.length ?? 0];
+	const at = (r: number, c: number) =>
+		r >= 0 && r < h && c >= 0 && c < w && lines[r][c] === "#";
+	const out: boolean[][] = Array.from({ length: h * 2 }, () =>
+		Array(w * 2).fill(false),
+	);
+	for (let r = 0; r < h; r++) {
+		for (let c = 0; c < w; c++) {
+			const p = at(r, c);
+			const [u, d, l, rg] = [
+				at(r - 1, c),
+				at(r + 1, c),
+				at(r, c - 1),
+				at(r, c + 1),
+			];
+			const [ul, ur, dl, dr] = [
+				at(r - 1, c - 1),
+				at(r - 1, c + 1),
+				at(r + 1, c - 1),
+				at(r + 1, c + 1),
+			];
+			if (p) {
+				// Keep square bar corners sharp; chamfer true diagonal pixels.
+				const bar = (a: boolean, b: boolean) => a && b;
+				out[r * 2][c * 2] = !(
+					!u &&
+					!l &&
+					rg &&
+					d &&
+					!ul &&
+					!bar(at(r, c + 2), at(r + 2, c))
+				);
+				out[r * 2][c * 2 + 1] = !(
+					!u &&
+					!rg &&
+					l &&
+					d &&
+					!ur &&
+					!bar(at(r, c - 2), at(r + 2, c))
+				);
+				out[r * 2 + 1][c * 2] = !(
+					!d &&
+					!l &&
+					rg &&
+					u &&
+					!dl &&
+					!bar(at(r, c + 2), at(r - 2, c))
+				);
+				out[r * 2 + 1][c * 2 + 1] = !(
+					!d &&
+					!rg &&
+					l &&
+					u &&
+					!dr &&
+					!bar(at(r, c - 2), at(r - 2, c))
+				);
+			} else {
+				out[r * 2][c * 2] = u && l && (!d || !rg);
+				out[r * 2][c * 2 + 1] = u && rg && (!d || !l);
+				out[r * 2 + 1][c * 2] = d && l && (!u || !rg);
+				out[r * 2 + 1][c * 2 + 1] = d && rg && (!u || !l);
+			}
+		}
+	}
+	const result: [number, string[]] = [
+		drop * 2,
+		out.map((row) => row.map((v) => (v ? "#" : ".")).join("")),
+	];
+	cache.set(letter, result);
+	return result;
+}
+
+/** Hand every pixel of a word to `draw` at 2x high-resolution pixel density. Returns where the next letter would start. */
 export function drawWord(
 	draw: (x: number, y: number) => void,
 	text: string,
@@ -83,22 +164,21 @@ export function drawWord(
 ) {
 	let left = x;
 	for (const letter of text) {
-		const shape = LETTERS[letter];
+		const shape = hiRes(letter);
 		if (!shape) {
 			left += SPACE;
 			continue;
 		}
-		const [drop, rows] = shape;
-		const lines = rows.split(" ");
+		const [drop, lines] = shape;
 		lines.forEach((line, row) => {
-			[...line].forEach((pixel, column) => {
-				if (pixel === "#") draw(left + column, y + drop + row);
-			});
+			for (let column = 0; column < line.length; column++) {
+				if (line[column] === "#") draw(left + column, y + drop + row);
+			}
 		});
-		left += (lines[0]?.length ?? 0) + 1;
+		left += (lines[0]?.length ?? 0) + 2;
 	}
 	return left;
 }
 
 /** How many pixels wide a word is. */
-export const wordWidth = (text: string) => drawWord(() => {}, text, 0, 0) - 1;
+export const wordWidth = (text: string) => drawWord(() => {}, text, 0, 0) - 2;

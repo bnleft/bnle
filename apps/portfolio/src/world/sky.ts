@@ -7,7 +7,7 @@ import { type Scene, random, seeded } from "./scene";
 
 const LIGHTS: readonly Light[] = ["sunset", "day", "night"];
 /** Extra sky past each edge of the painting, for when the view slides. */
-const MARGIN = 96;
+const MARGIN = 192;
 /** Seconds of nobody doing anything before the sun nods off. */
 const BORED = 16;
 
@@ -53,7 +53,7 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		beat: starRandom() * 6,
 	}));
 	const rain: { x: number; y: number; floor: number; speed: number }[] = [];
-	const drift = () => (scene.time * 1.6) % width;
+	const drift = () => (scene.time * 3.2) % width;
 	let lookX = 0;
 	let lookY = 0;
 	let raining = 0;
@@ -83,10 +83,10 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		for (const { x, y, beat } of stars) {
 			const twinkle = Math.sin(scene.time * 1.5 + beat) * 0.5 + 0.5;
 			target.globalAlpha = twinkle * strength;
-			brush.rect(x, y, 1, 1, "#fff");
+			brush.rect(x, y, 2, 2, "#fff");
 			if (twinkle > 0.94) {
-				brush.rect(x - 1, y, 3, 1, "#fff");
-				brush.rect(x, y - 1, 1, 3, "#fff");
+				brush.rect(x - 2, y, 6, 2, "#fff");
+				brush.rect(x, y - 2, 2, 6, "#fff");
 			}
 		}
 		target.globalAlpha = 1;
@@ -166,13 +166,13 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		const asleep = idle > BORED && !hurrying;
 		const x = layout.sun.x / 2 + sunSlide();
 		const y =
-			sunHeight(layout, scene.sky.altitude) + Math.sin(scene.time * 0.6);
+			sunHeight(layout, scene.sky.altitude) + Math.sin(scene.time * 0.6) * 2;
 
 		const { pointer } = scene;
 		const [towardX, towardY] =
 			pointer.x > 0 ? [pointer.x - x, pointer.y - horizon] : [0, 0];
 		const distance = Math.hypot(towardX, towardY) || 1;
-		const pull = asleep ? 0 : Math.min(1, distance / 130);
+		const pull = asleep ? 0 : Math.min(1, distance / 260);
 		const follow = Math.min(1, seconds * 4);
 		lookX += ((towardX / distance) * pull * radius * 0.13 - lookX) * follow;
 		lookY += ((towardY / distance) * pull * radius * 0.09 - lookY) * follow;
@@ -257,8 +257,8 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		poke(x: number, y: number): "cloud" | "pour" | "sky" {
 			const column = wrap(Math.floor(x) - Math.round(drift()) - skySlide());
 			let cloud = false;
-			for (let j = -6; j <= 6; j += 3) {
-				for (let i = -6; i <= 6; i += 3) {
+			for (let j = -12; j <= 12; j += 6) {
+				for (let i = -12; i <= 12; i += 6) {
 					if (
 						cloudPixels.data[
 							((Math.floor(y) + j) * width + column + i) * 4 + 3
@@ -282,25 +282,25 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 				raining -= seconds;
 				for (let i = 0; i < 5; i++) {
 					rain.push({
-						x: rainX + random(-34, 34),
-						y: horizon * 0.35 + random(0, 8),
+						x: rainX + random(-68, 68),
+						y: horizon * 0.35 + random(0, 16),
 						floor: random(
-							horizon + 4,
-							Math.min(scene.height - 4, horizon + 175),
+							horizon + 8,
+							Math.min(scene.height - 8, horizon + 350),
 						),
-						speed: random(150, 210),
+						speed: random(300, 420),
 					});
 				}
 			}
 			for (let i = rain.length - 1; i >= 0; i--) {
 				const drop = rain[i];
 				drop.y += drop.speed * seconds;
-				brush.rect(drop.x, drop.y, 1, 3, "#b9dcff");
+				brush.rect(drop.x, drop.y, 2, 6, "#b9dcff");
 				if (drop.y < drop.floor) continue;
 				const x = drop.x - depth.shift(drop.floor * 2, scene.camera);
 				if (terrain.isWater(x, drop.floor))
-					terrain.ripple(x, drop.floor, 1.1, 1);
-				else brush.rect(drop.x - 1, drop.floor, 3, 1, "#dff0ff");
+					terrain.ripple(x, drop.floor, 1.1, 2);
+				else brush.rect(drop.x - 2, drop.floor, 6, 2, "#dff0ff");
 				rain.splice(i, 1);
 			}
 		},

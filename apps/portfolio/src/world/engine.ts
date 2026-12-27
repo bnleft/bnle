@@ -17,7 +17,7 @@ import { type Thing, createTerrain } from "./terrain";
 const BEHIND_BARS = 120;
 /** The longest step the world ever takes at once. Coming back to the tab, it carries on instead of jumping ahead. */
 const LONGEST_STEP = 0.08;
-const FLOW_STEP = 1 / 40;
+const FLOW_STEP = 1 / 30;
 
 /** Which project each landmark belongs to. */
 const LANDMARKS: Record<string, ProjectId> = {
@@ -154,8 +154,8 @@ export async function startWorld({
 				sparks.push({
 					x: x + brush.offset,
 					y,
-					speedX: random(-16, 16),
-					speedY: -random(12, 38) * lift,
+					speedX: random(-32, 32),
+					speedY: -random(24, 76) * lift,
 					left: random(0.4, 0.9),
 					color,
 				});
@@ -305,7 +305,13 @@ export async function startWorld({
 		queue.length = robots.heads.length = robots.redLights.length = 0;
 		scenery.stand(seconds);
 		residents.live(seconds);
-		for (const thing of terrain.visible(scene.top, scene.bottom))
+		for (const thing of terrain.visible(
+			scene.top,
+			scene.bottom,
+			scene.left,
+			scene.right,
+			scene.camera,
+		))
 			queue.push({ foot: thing.foot, thing });
 		queue.sort((a, b) => a.foot - b.foot);
 		for (const { foot, draw, thing } of queue) {
@@ -329,16 +335,22 @@ export async function startWorld({
 		for (let i = sparks.length - 1; i >= 0; i--) {
 			const spark = sparks[i];
 			spark.left -= seconds;
-			if (!spark.star) spark.speedY += 90 * seconds;
+			if (!spark.star) spark.speedY += 180 * seconds;
 			spark.x += spark.speedX * seconds;
 			spark.y += spark.speedY * seconds;
 			if (spark.left < 0) sparks.splice(i, 1);
 			else if (spark.star) {
-				for (let tail = 0; tail < 12; tail++)
-					brush.faded((1 - tail / 12) * spark.left, () =>
-						brush.rect(spark.x + tail * 2, spark.y - tail * 0.45, 2, 1, "#fff"),
+				for (let tail = 0; tail < 14; tail++)
+					brush.faded((1 - tail / 14) * spark.left, () =>
+						brush.rect(
+							spark.x + tail * 3.5,
+							spark.y - tail * 0.8,
+							4,
+							2,
+							"#fff",
+						),
 					);
-			} else brush.rect(spark.x, spark.y, 1, 1, spark.color);
+			} else brush.rect(spark.x, spark.y, 2, 2, spark.color);
 		}
 	}
 
@@ -351,19 +363,21 @@ export async function startWorld({
 		findVisible();
 		moveSun(seconds);
 		tilt(seconds);
-		const { top, bottom } = scene;
+		const { top, bottom, left, right } = scene;
+		const spanW = right - left;
+		const spanH = bottom - top;
 
 		flowTime = Math.min(flowTime + seconds, FLOW_STEP * 3);
 		while (flowTime > FLOW_STEP) {
 			flowTime -= FLOW_STEP;
 			if (Math.random() < 0.35) {
 				const spot = terrain.someWater(top, bottom);
-				if (spot) terrain.ripple(spot.x, spot.y, 0.5, 1);
+				if (spot) terrain.ripple(spot.x, spot.y, 0.5, 2);
 			}
 			terrain.flow(scene.time, scene, scene.pointer, scene.camera);
 		}
 
-		crowd.clearRect(0, top, width, bottom - top);
+		crowd.clearRect(left, top, spanW, spanH);
 		terrain.refresh(scene);
 		drawCrowd(seconds);
 		scenery.float(seconds);
@@ -382,15 +396,15 @@ export async function startWorld({
 		scenery.drawLight();
 		scenery.floatLetters(seconds);
 
-		screen?.clearRect(0, top, width, bottom - top);
+		screen?.clearRect(left, top, spanW, spanH);
 		if (!screen) return;
 		if (top < horizon) {
 			brush.target = screen;
 			sky.draw(seconds, idle, shift !== wantedShift);
 			brush.target = crowd;
 		}
-		terrain.drawGround(screen, top, bottom, scene.camera);
-		for (const thing of terrain.visible(top, bottom))
+		terrain.drawGround(screen, top, bottom, left, right, scene.camera);
+		for (const thing of terrain.visible(top, bottom, left, right, scene.camera))
 			screen.drawImage(
 				thing.surface.canvas,
 				thing.x + depth.shift(thing.foot, scene.camera),
@@ -398,14 +412,14 @@ export async function startWorld({
 			);
 		screen.drawImage(
 			crowd.canvas,
-			0,
+			left,
 			top,
-			width,
-			bottom - top,
-			0,
+			spanW,
+			spanH,
+			left,
 			top,
-			width,
-			bottom - top,
+			spanW,
+			spanH,
 		);
 		foreground.draw(screen, seconds);
 	}
@@ -458,23 +472,23 @@ export async function startWorld({
 			x,
 			y,
 			residents.middleOf,
-			Math.max(26, finger),
+			Math.max(52, finger),
 		);
 		if (bruh) {
 			const { x: middle, y: center, radius } = residents.middleOf(bruh);
-			return pokeBruh(bruh, middle, center - radius * 2 - 4);
+			return pokeBruh(bruh, middle, center - radius * 2 - 8);
 		}
 		const robot = nearest(
 			robots.heads,
 			x,
 			y,
 			(head) => head,
-			Math.max(34, finger),
+			Math.max(68, finger),
 		);
 		if (robot)
 			return scene.say(
 				robot.x,
-				robot.y - 38 * robot.size,
+				robot.y - 76 * robot.size,
 				pick(robotTalk[robot.kind]),
 			);
 
@@ -497,8 +511,8 @@ export async function startWorld({
 				sparks.push({
 					x: column,
 					y: row,
-					speedX: -150,
-					speedY: 34,
+					speedX: -300,
+					speedY: 68,
 					left: 0.9,
 					color: "#fff",
 					star: true,
@@ -506,10 +520,10 @@ export async function startWorld({
 			return;
 		}
 		if (terrain.isWaterIndex(index)) {
-			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 4);
-			return scene.sparkle(column, row, "#d8f4ec", 9);
+			terrain.ripple(column - depth.shift(row * 2, scene.camera), row, 5, 8);
+			return scene.sparkle(column, row, "#d8f4ec", 11);
 		}
-		terrain.dig(column, row, kind === "wide" ? 11 : 9, scene.camera);
+		terrain.dig(column, row, kind === "wide" ? 18 : 15, scene.camera);
 		scenery.digAt(x, y);
 	}
 
@@ -550,15 +564,15 @@ export async function startWorld({
 				const thing = terrain.under(pointer.x, pointer.y, scene.camera).thing;
 				point(thing ? (LANDMARKS[thing.name] ?? null) : null);
 			}
-			if (moved > 1 && moved < 60)
+			if (moved > 2 && moved < 120)
 				terrain.ripple(
 					pointer.x - depth.shift(pointer.y * 2, scene.camera),
 					pointer.y,
-					Math.min(0.55, moved * 0.06),
-					1,
+					Math.min(0.55, moved * 0.03),
+					2,
 				);
-			if (mouse && event.buttons && moved > 2 && !onControl(event))
-				terrain.dig(pointer.x, pointer.y, 4, scene.camera);
+			if (mouse && event.buttons && moved > 4 && !onControl(event))
+				terrain.dig(pointer.x, pointer.y, 7, scene.camera);
 		},
 		{ signal },
 	);
@@ -674,7 +688,7 @@ export async function startWorld({
 			sky,
 			terrain,
 			foreground,
-			tap: (x: number, y: number) => tap(x, y, 22),
+			tap: (x: number, y: number) => tap(x, y, 44),
 			tip,
 			drawEverything(on: boolean) {
 				everything = on;

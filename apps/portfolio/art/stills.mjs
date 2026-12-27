@@ -17,9 +17,9 @@ const site = process.argv[2] ?? "http://localhost:4321";
 const chrome =
 	process.env.CHROME ??
 	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const limit = 120_000;
+const limit = 320_000;
 
-async function draw(kind, light) {
+async function draw(kind, light, attempt = 0) {
 	const profile = await mkdtemp(join(tmpdir(), "stills-"));
 	try {
 		const { stdout } = await promisify(execFile)(
@@ -28,19 +28,22 @@ async function draw(kind, light) {
 				"--headless=new",
 				"--no-first-run",
 				`--user-data-dir=${profile}`,
-				"--virtual-time-budget=20000",
+				"--virtual-time-budget=35000",
 				"--dump-dom",
 				`${site}/check?${kind}&still=${light}`,
 			],
-			{ maxBuffer: 64 * 1024 * 1024, timeout: 45_000 },
+			{ maxBuffer: 64 * 1024 * 1024, timeout: 60_000 },
 		);
 		const picture = stdout.match(
 			/data-still="data:image\/png;base64,([^"]+)"/,
 		)?.[1];
-		if (!picture) throw new Error(`No picture of the ${kind} ${light}`);
+		if (!picture) {
+			if (attempt < 1) return draw(kind, light, attempt + 1);
+			throw new Error(`No picture of the ${kind} ${light}`);
+		}
 		const image = await sharp(Buffer.from(picture, "base64"))
 			.webp({
-				quality: kind === "wide" ? 74 : 82,
+				quality: kind === "wide" ? 74 : 78,
 				effort: 6,
 				smartSubsample: true,
 			})
@@ -55,11 +58,8 @@ async function draw(kind, light) {
 
 const drawn = [];
 for (const kind of ["wide", "tall"])
-	drawn.push(
-		...(await Promise.all(
-			["day", "sunset", "night"].map((light) => draw(kind, light)),
-		)),
-	);
+	for (const light of ["day", "sunset", "night"])
+		drawn.push(await draw(kind, light));
 // Only now: the dev server reloads its pages when a picture changes.
 for (const { file, image } of drawn) {
 	await writeFile(new URL(`../${file}`, import.meta.url), image);

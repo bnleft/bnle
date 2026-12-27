@@ -8,4 +8,4 @@
 - `layers.py` cuts out the objects, fills in what was behind them, moves the windmill and the book, enlarges the signpost and the name, and gives the land its sunset and night light.
 - `stills.mjs` draws the still pictures from the running engine.
 
-The wide world uses three quarters of the paintings' own pixels, the tall one half (`SCALE` in `scenes.py`, `F` in `layers.py`). More pixels make buildings bigger next to the bruhs and robots, but cost time to draw.
+The wide world runs at 1.5x of the paintings' native pixels (2976x1134) and the tall one at full 1x native resolution (756x2388) (`SCALE` in `scenes.py`, `F` in `layers.py`). More pixels make buildings bigger and crisper next to the bruhs and robots.
