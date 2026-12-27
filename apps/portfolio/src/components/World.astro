@@ -3,6 +3,7 @@ import { destination, profiles, projects } from "@/data/links";
 import { type Light, skyAt } from "@/world/clock";
 import { sunButtonHeight, sunHeight } from "@/world/depth";
 import { layouts, signSize } from "@/world/layout";
+import { lookAtName } from "@/world/look";
 import { stillTimes } from "@/world/stills";
 import "@/world/world.css";
 
@@ -97,13 +98,7 @@ const planks = profiles.map((profile, i) => ({
 
 // Runs before anything is drawn, so the first picture is already in the right light.
 const pickLight = `document.documentElement.dataset.light=(${skyAt})(new Date()).light`;
-// Open on the name, also where the wide world is bigger than the window, like on a sideways phone.
-const lookAtName = `{
-	const view = document.querySelector(".world .view");
-	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-	const { width, height } = view.getBoundingClientRect();
-	if (width > height && height > innerHeight) scrollTo(0, height * 0.63 - innerHeight * 0.55);
-}`;
+const openOnName = `(${lookAtName})(document.querySelector(".world .view"))`;
 ---
 
 <script is:inline set:html={pickLight} />
@@ -143,7 +138,7 @@ const lookAtName = `{
 	<button class="control look right" type="button" data-look="1" aria-label="Look right" hidden></button>
 	<button class="control pause" type="button" data-pause aria-label="Pause the world" aria-pressed="false" hidden></button>
 </main>
-<script is:inline set:html={lookAtName} />
+<script is:inline set:html={openOnName} />
 
 <script>
 	import { startView } from "@/world/view";

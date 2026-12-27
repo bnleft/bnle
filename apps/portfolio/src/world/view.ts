@@ -3,7 +3,7 @@ import { track } from "@vercel/analytics";
 import { type Light, skyAt } from "./clock";
 import type { World } from "./engine";
 import { type Kind, layouts } from "./layout";
-import { panKey, signAt, signSpots } from "./look";
+import { lookAtName, panKey, signAt, signSpots } from "./look";
 
 /** The same line is in world.css. */
 const TALL = "(max-aspect-ratio: 9 / 10)";
@@ -89,7 +89,10 @@ export function startView(root: HTMLElement) {
 			console.warn("The world stayed asleep:", problem);
 		}
 	}
-	tall.addEventListener("change", wake);
+	tall.addEventListener("change", () => {
+		lookAtName(view);
+		wake();
+	});
 	calm.addEventListener("change", wake);
 
 	sun.addEventListener("click", () => {

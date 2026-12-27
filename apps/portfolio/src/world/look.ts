@@ -33,3 +33,15 @@ export function signAt(spots: Spot[], progress: number): ProjectId {
 		Math.abs(spot.at - progress) < Math.abs(best.at - progress) ? spot : best,
 	).id;
 }
+
+/**
+ * Open on the name, also where the wide world is bigger than the window, like on a sideways phone.
+ * The page runs this before anything is drawn, as a copy of its text, so it can't use anything
+ * outside itself.
+ */
+export function lookAtName(view: HTMLElement) {
+	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+	const { width, height } = view.getBoundingClientRect();
+	const wide = width > height && height > window.innerHeight;
+	window.scrollTo(0, wide ? height * 0.63 - window.innerHeight * 0.55 : 0);
+}

@@ -6,13 +6,16 @@
 	font-display: swap;
 }
 
-html:has(.world) {
+/* The sky's colour around the picture. Safari takes the strip behind the clock from the body. */
+:is(html, body):has(.world) {
 	background: #53a5df;
 }
-html[data-light="sunset"]:has(.world) {
+html[data-light="sunset"]:has(.world),
+html[data-light="sunset"] body:has(.world) {
 	background: #424b8c;
 }
-html[data-light="night"]:has(.world) {
+html[data-light="night"]:has(.world),
+html[data-light="night"] body:has(.world) {
 	background: #21244f;
 }
 
@@ -319,6 +322,17 @@ html[data-light="night"] .world .sun {
 /* ---- the tall world, for windows narrower than 9:10 (the same line is in view.ts) */
 
 @media (max-aspect-ratio: 9 / 10) {
+	:is(html, body):has(.world) {
+		background: #4289d5;
+	}
+	html[data-light="sunset"]:has(.world),
+	html[data-light="sunset"] body:has(.world) {
+		background: #425ea0;
+	}
+	html[data-light="night"]:has(.world),
+	html[data-light="night"] body:has(.world) {
+		background: #21234e;
+	}
 	.world .view {
 		overflow: hidden;
 	}

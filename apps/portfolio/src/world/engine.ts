@@ -13,6 +13,8 @@ import { createScenery } from "./scenery";
 import { createSky } from "./sky";
 import { type Thing, createTerrain } from "./terrain";
 
+/** Safari shows the page behind the clock and its toolbar, outside the window's own height. In CSS pixels. */
+const BEHIND_BARS = 120;
 /** The longest step the world ever takes at once. After a pause it carries on instead of jumping ahead. */
 const LONGEST_STEP = 0.08;
 const FLOW_STEP = 1 / 40;
@@ -202,10 +204,10 @@ export async function startWorld({
 	function findVisible() {
 		const box = frameBox.getBoundingClientRect();
 		const scale = height / (box.height || 1);
-		scene.top = Math.max(0, Math.floor(-box.top * scale) - 6);
+		scene.top = Math.max(0, Math.floor((-box.top - BEHIND_BARS) * scale));
 		scene.bottom = Math.min(
 			height,
-			Math.ceil((window.innerHeight - box.top) * scale) + 6,
+			Math.ceil((window.innerHeight + BEHIND_BARS - box.top) * scale),
 		);
 		if (everything || scene.bottom <= scene.top)
 			[scene.top, scene.bottom] = [0, height];

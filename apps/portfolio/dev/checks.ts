@@ -183,7 +183,22 @@ export async function runChecks() {
 			tap(x, y);
 			const { wave } = world.inspect.terrain.count();
 			check("tapped water splashes", wave > 2, wave.toFixed(1));
-			if (kind !== "wide") return;
+			if (kind !== "wide") {
+				// Safari shows the page behind its toolbar, below the window's own height.
+				world.inspect.drawEverything(false);
+				run(0.1);
+				const box = stage.getBoundingClientRect();
+				const shown =
+					((window.innerHeight + 100 - box.top) / box.height) *
+					world.inspect.scene.height;
+				const { bottom } = world.inspect.scene;
+				check(
+					"the part behind the phone's toolbar is drawn",
+					shown < world.inspect.scene.height && bottom >= shown,
+					`${bottom} of ${shown.toFixed(0)} rows`,
+				);
+				return;
+			}
 			// Splash at the far right, then look where it can't be seen.
 			tap(2850, 1080);
 			run(0.1);
