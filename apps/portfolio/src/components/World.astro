@@ -1,7 +1,7 @@
 ---
 import { destination, profiles, projects } from "@/data/links";
 import { type Light, skyAt } from "@/world/clock";
-import { sunButtonHeight, sunHeight } from "@/world/depth";
+import { moonShadowPath, sunButtonHeight, sunHeight } from "@/world/depth";
 import { layouts, signSize } from "@/world/layout";
 import { openView } from "@/world/look";
 import { stillTimes } from "@/world/stills";
@@ -42,21 +42,27 @@ const style = (values: (kind: "wide" | "tall") => Record<string, string>) =>
 
 const sceneStyle = style((kind) => {
 	const layout = layouts[kind];
-	return Object.fromEntries(
-		lights.flatMap((light) => {
+	return Object.fromEntries([
+		["below", percent(1 - layout.horizon / layout.height)],
+		[
+			"orb-w",
+			`${(((layout.sun.radius * 3) / layout.width) * 100).toFixed(4)}cqw`,
+		],
+		...lights.flatMap((light) => {
 			const sun = sunHeight(layout, skyAt(stillTimes[light]).altitude);
 			return [
 				[
 					light,
 					`url("${stills[`../assets/world/${kind}/still-${light}.webp`] ?? ""}")`,
 				],
+				[`orb-${light}`, percent((sun * 2) / layout.height)],
 				[
 					`sun-${light}`,
 					percent((sunButtonHeight(layout, sun) * 2) / layout.height),
 				],
 			];
 		}),
-	);
+	]);
 });
 
 const signs = projects.map((project) => {
@@ -96,9 +102,16 @@ const planks = profiles.map((profile, i) => ({
 	})};--icon:url("${icons[`../assets/${profile.icon}.svg`]}")`,
 }));
 
-// Runs before anything is drawn, so the first picture is already in the right light.
-const pickLight = `(()=>{let s=0;try{s=Number(sessionStorage.getItem("world:shift"))===12?12:0}catch{}document.documentElement.dataset.light=(${skyAt})(new Date(),s).light})()`;
-const openOnName = `(${openView})(document.querySelector(".world .view"))`;
+const orbSpecs = JSON.stringify(
+	kinds.map((kind) => {
+		const { horizon, height, sun } = layouts[kind];
+		return [kind, horizon, height, sun.radius];
+	}),
+);
+
+// Runs before anything is drawn, so the first picture and orb are already in the right light and place.
+const pickLight = `(()=>{let s=0;try{s=Number(sessionStorage.getItem("world:shift"))===12?12:0}catch{}const sky=(${skyAt})(new Date(),s),el=document.documentElement,st=el.style,alt=sky.altitude,moon=alt<-0.07;el.dataset.light=sky.light;el.dataset.orb=moon?"moon":"sun";el.dataset.phase=String(sky.phase);for(const[k,hz,h,r]of ${orbSpecs}){const up=moon?-0.07-alt:alt+0.07,rise=Math.min(1,up/0.13),p=Math.max(0,Math.min(1,(up-0.13)/0.82)),y=hz/2+r/2*1.2-rise*r/2*1.62-p*p*(3-2*p)*(hz/2*0.56-r/2*0.42),by=Math.min(hz/2-r*0.2,y);st.setProperty("--"+k+"-orb-y",(y*2/h*100).toFixed(3)+"%");st.setProperty("--"+k+"-sun-y",(by*2/h*100).toFixed(3)+"%")}})()`;
+const openOnName = `(()=>{const v=document.querySelector(".world .view");if(v)(${openView})(v,${layouts.wide.depth.slide});const p=document.querySelector("[data-moon-shadow]"),ph=Number(document.documentElement.dataset.phase);if(p&&Number.isFinite(ph))p.setAttribute("d",(${moonShadowPath})(ph))})()`;
 ---
 
 <script is:inline set:html={pickLight} />
@@ -107,6 +120,23 @@ const openOnName = `(${openView})(document.querySelector(".world .view"))`;
 		<div class="scene" style={sceneStyle}>
 			<div class="stage" data-stage>
 				<div class="still"></div>
+				<div class="sky-clip" aria-hidden="true">
+					<svg class="orb" viewBox="-150 -150 300 300" aria-hidden="true">
+						<circle class="orb-glow orb-glow-outer" cx="0" cy="0" r="142" />
+						<circle class="orb-glow orb-glow-mid" cx="0" cy="0" r="124" />
+						<circle class="orb-glow orb-glow-inner" cx="0" cy="0" r="110" />
+						<circle class="orb-disc" cx="0" cy="0" r="100" />
+						<circle class="orb-crater" cx="-55" cy="42" r="13" />
+						<circle class="orb-crater" cx="60" cy="5" r="10" />
+						<circle class="orb-crater" cx="30" cy="-62" r="12" />
+						<circle class="orb-crater" cx="-20" cy="-70" r="7" />
+						<circle class="orb-crater" cx="50" cy="60" r="8" />
+						<path class="orb-shadow" data-moon-shadow d="" />
+						<ellipse class="orb-eye" cx="-34" cy="-25.7" rx="14.7" ry="6.7" />
+						<ellipse class="orb-eye" cx="33.7" cy="-25.7" rx="14.7" ry="6.7" />
+						<ellipse class="orb-mouth" cx="2" cy="26" rx="40" ry="6.2" />
+					</svg>
+				</div>
 				<canvas aria-hidden="true"></canvas>
 				<h1 class="sr-only">Bryant Le</h1>
 				<button class="sun" type="button" data-sun hidden aria-label="Send the sun down, or bring it back"></button>

@@ -69,6 +69,79 @@ body:has(.world) {
 .world .still {
 	background: var(--wide-day) 0 0 / 100% 100%;
 }
+.world .sky-clip {
+	position: absolute;
+	inset: 0;
+	clip-path: inset(0 0 var(--wide-below) 0);
+	pointer-events: none;
+}
+.world .orb {
+	position: absolute;
+	left: 50%;
+	top: var(--wide-orb-y, var(--wide-orb-day));
+	width: var(--wide-orb-w);
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	transform: translateX(var(--orb-x, 0cqw));
+}
+.world .orb-glow {
+	fill: #fff3b0;
+}
+.world .orb-glow-outer {
+	opacity: 0.08;
+}
+.world .orb-glow-mid {
+	opacity: 0.12;
+}
+.world .orb-glow-inner {
+	opacity: 0.2;
+}
+.world .orb-disc {
+	fill: #fada5e;
+}
+.world .orb-crater,
+.world .orb-shadow {
+	display: none;
+}
+.world .orb-eye {
+	fill: #0a0a0a;
+}
+.world .orb-mouth {
+	fill: #ec6055;
+}
+html[data-light="sunset"] .world .orb-glow {
+	fill: #ffbf5a;
+}
+html[data-light="sunset"] .world .orb-glow-outer,
+html[data-orb="moon"] .world .orb-glow-outer {
+	opacity: 0.12;
+}
+html[data-light="sunset"] .world .orb-glow-mid,
+html[data-orb="moon"] .world .orb-glow-mid {
+	opacity: 0.18;
+}
+html[data-light="sunset"] .world .orb-glow-inner,
+html[data-orb="moon"] .world .orb-glow-inner {
+	opacity: 0.3;
+}
+html[data-orb="moon"] .world .orb-glow {
+	fill: #aab6ff;
+}
+html[data-orb="moon"] .world .orb-disc {
+	fill: #e9ebf6;
+}
+html[data-orb="moon"] .world .orb-crater {
+	display: inline;
+	fill: #d3d7ea;
+}
+html[data-orb="moon"] .world .orb-shadow {
+	display: inline;
+	fill: #7f88b4;
+	opacity: 0.82;
+}
+html[data-orb="moon"] .world .orb-mouth {
+	fill: #b86a80;
+}
 .world canvas {
 	opacity: 0;
 	transition: opacity 0.4s;
@@ -91,7 +164,7 @@ body:has(.world) {
 .world .sun {
 	position: absolute;
 	left: 50%;
-	top: var(--wide-sun-day);
+	top: var(--wide-sun-y, var(--wide-sun-day));
 	width: 8.8cqw;
 	height: 12.8%;
 	translate: -50% -50%;
@@ -280,10 +353,16 @@ html[data-light="night"] .world .still {
 	background-image: var(--wide-night);
 }
 html[data-light="sunset"] .world .sun {
-	top: var(--wide-sun-sunset);
+	top: var(--wide-sun-y, var(--wide-sun-sunset));
 }
 html[data-light="night"] .world .sun {
-	top: var(--wide-sun-night);
+	top: var(--wide-sun-y, var(--wide-sun-night));
+}
+html[data-light="sunset"] .world .orb {
+	top: var(--wide-orb-y, var(--wide-orb-sunset));
+}
+html[data-light="night"] .world .orb {
+	top: var(--wide-orb-y, var(--wide-orb-night));
 }
 
 /* ---- the tall world, for windows narrower than 9:10 (the same line is in view.ts) */
@@ -326,6 +405,14 @@ html[data-light="night"] .world .sun {
 	.world .still {
 		background-image: var(--tall-day);
 	}
+	.world .sky-clip {
+		clip-path: inset(0 0 var(--tall-below) 0);
+	}
+	.world .orb {
+		top: var(--tall-orb-y, var(--tall-orb-day));
+		width: var(--tall-orb-w);
+		transform: none;
+	}
 	html[data-light="sunset"] .world .still {
 		background-image: var(--tall-sunset);
 	}
@@ -333,15 +420,21 @@ html[data-light="night"] .world .sun {
 		background-image: var(--tall-night);
 	}
 	.world .sun {
-		top: var(--tall-sun-day);
+		top: var(--tall-sun-y, var(--tall-sun-day));
 		width: 28cqw;
 		height: 4.9%;
 	}
 	html[data-light="sunset"] .world .sun {
-		top: var(--tall-sun-sunset);
+		top: var(--tall-sun-y, var(--tall-sun-sunset));
 	}
 	html[data-light="night"] .world .sun {
-		top: var(--tall-sun-night);
+		top: var(--tall-sun-y, var(--tall-sun-night));
+	}
+	html[data-light="sunset"] .world .orb {
+		top: var(--tall-orb-y, var(--tall-orb-sunset));
+	}
+	html[data-light="night"] .world .orb {
+		top: var(--tall-orb-y, var(--tall-orb-night));
 	}
 	.world .sign {
 		left: var(--tall-x);

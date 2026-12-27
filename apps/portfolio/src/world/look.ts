@@ -50,7 +50,7 @@ export function lookAtName(view: HTMLElement) {
  * Restore where the visitor was looking on refresh, or open on the name on a fresh visit.
  * Serialized inline into the page before first paint, so it must stay self-contained.
  */
-export function openView(view: HTMLElement) {
+export function openView(view: HTMLElement, wideSlide = 0.17) {
 	const tall = matchMedia("(max-aspect-ratio: 9 / 10)").matches;
 	const kind = tall ? "tall" : "wide";
 	let saved: { kind?: string; mid?: number; y?: number } | null = null;
@@ -65,11 +65,19 @@ export function openView(view: HTMLElement) {
 		typeof saved.y === "number"
 	) {
 		if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-		const room = view.scrollWidth - view.clientWidth;
-		view.scrollLeft = Math.max(0, Math.min(1, saved.mid)) * Math.max(0, room);
+		const room = Math.max(0, view.scrollWidth - view.clientWidth);
+		const left = Math.max(0, Math.min(1, saved.mid)) * room;
+		view.scrollLeft = left;
 		window.scrollTo(0, Math.max(0, saved.y));
 		document.documentElement.dataset["edge"] =
 			tall && saved.y > 160 ? "bottom" : "";
+		if (!tall && view.scrollWidth > 0) {
+			const shift = ((left - room / 2) / view.scrollWidth) * wideSlide * 170;
+			document.documentElement.style.setProperty(
+				"--orb-x",
+				`${shift.toFixed(3)}cqw`,
+			);
+		}
 		return;
 	}
 	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;

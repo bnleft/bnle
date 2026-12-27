@@ -1,6 +1,7 @@
 import type { ProjectId } from "@/data/links";
 import { track } from "@vercel/analytics";
-import { type Light, skyAt } from "./clock";
+import { type Sky, skyAt } from "./clock";
+import { isMoonUp, moonShadowPath, sunButtonHeight, sunHeight } from "./depth";
 import type { World } from "./engine";
 import { type Kind, layouts } from "./layout";
 import { lookAtName, panKey, signAt, signSpots } from "./look";
@@ -64,6 +65,7 @@ export function startView(root: HTMLElement) {
 	const canvas = find<HTMLCanvasElement>(root, "canvas");
 	const say = find(root, "[data-say]");
 	const sun = find<HTMLButtonElement>(root, "[data-sun]");
+	const moonShadow = root.querySelector<SVGPathElement>("[data-moon-shadow]");
 	const arrows = [
 		...root.querySelectorAll<HTMLButtonElement>("button[data-look]"),
 	];
@@ -80,13 +82,35 @@ export function startView(root: HTMLElement) {
 	// ---- the light, for the still picture and the colour around the world
 
 	const now = () => skyAt(new Date(), world?.hourShift() ?? shift);
-	const showLight = (light: Light = now().light) => {
-		document.documentElement.dataset["light"] = light;
+	const showLight = (sky: Sky = now()) => {
+		const el = document.documentElement;
+		el.dataset["light"] = sky.light;
+		el.dataset["orb"] = isMoonUp(sky.altitude) ? "moon" : "sun";
+		for (const kind of ["wide", "tall"] as const) {
+			const layout = layouts[kind];
+			const y = sunHeight(layout, sky.altitude);
+			el.style.setProperty(
+				`--${kind}-orb-y`,
+				`${(((y * 2) / layout.height) * 100).toFixed(3)}%`,
+			);
+			el.style.setProperty(
+				`--${kind}-sun-y`,
+				`${(((sunButtonHeight(layout, y) * 2) / layout.height) * 100).toFixed(3)}%`,
+			);
+		}
+		moonShadow?.setAttribute("d", moonShadowPath(sky.phase));
 	};
 	setInterval(() => showLight(), 60_000);
 	document.addEventListener("visibilitychange", () => showLight());
 
 	// ---- waking the world up
+
+	const room = () => view.scrollWidth - view.clientWidth;
+	const panOffset = () =>
+		view.scrollWidth > 0
+			? ((view.scrollLeft - room() / 2) / view.scrollWidth) *
+				(layouts.wide.width / 2)
+			: 0;
 
 	/** Start over, for the window's shape as it is now. Only the latest start ever gets to finish. */
 	async function wake() {
@@ -111,6 +135,7 @@ export function startView(root: HTMLElement) {
 				stage,
 				say,
 				hourShift: shift,
+				initialPan: kind === "wide" ? panOffset() : 0,
 				savedResidents,
 				signal: mine.signal,
 				onPoint: (id) => {
@@ -120,8 +145,8 @@ export function startView(root: HTMLElement) {
 			});
 			if (mine.signal.aborted) return;
 			world = next;
-			root.classList.add("alive");
 			look();
+			root.classList.add("alive");
 			world.run();
 		} catch (problem) {
 			if (mine.signal.aborted) return;
@@ -155,7 +180,6 @@ export function startView(root: HTMLElement) {
 
 	// ---- looking around
 
-	const room = () => view.scrollWidth - view.clientWidth;
 	/** Where the view is, from 0 on the left to 1 on the right. */
 	let middle = 0.5;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -182,11 +206,19 @@ export function startView(root: HTMLElement) {
 		if (room() > 0) middle = left / room();
 		document.documentElement.dataset["edge"] =
 			tall.matches && window.scrollY > 160 ? "bottom" : "";
+		if (!tall.matches && view.scrollWidth > 0) {
+			const orbShift =
+				((left - room() / 2) / view.scrollWidth) *
+				layouts.wide.depth.slide *
+				170;
+			document.documentElement.style.setProperty(
+				"--orb-x",
+				`${orbShift.toFixed(3)}cqw`,
+			);
+		}
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(saveView, 120);
-		world?.pan(
-			((left - room() / 2) / view.scrollWidth) * (layouts.wide.width / 2),
-		);
+		world?.pan(panOffset());
 		for (const arrow of arrows) {
 			const leftward = arrow.dataset["look"] === "-1";
 			arrow.hidden = room() <= 4;

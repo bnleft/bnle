@@ -46,3 +46,13 @@ export function sunHeight(layout: Layout, altitude: number) {
 /** The sun button stays above the water, so a low sun can still be reached. */
 export const sunButtonHeight = (layout: Layout, sun: number) =>
 	Math.min(layout.horizon / 2 - layout.sun.radius * 0.2, sun);
+
+/** SVG path for the moon's unlit side in a r=100 circle, matching `drawMoonShadow` in `sky.ts`. */
+export function moonShadowPath(phase: number) {
+	const c = Math.cos(phase * Math.PI * 2);
+	const waxing = phase < 0.5;
+	const rx = (Math.abs(c) * 100).toFixed(1);
+	const outer = waxing ? 0 : 1;
+	const inner = waxing ? (c > 0 ? 0 : 1) : c > 0 ? 1 : 0;
+	return `M0-100A100 100 0 0 ${outer} 0 100A${rx} 100 0 0 ${inner} 0-100Z`;
+}

@@ -11,7 +11,7 @@ const MARGIN = 96;
 /** Seconds of nobody doing anything before the sun nods off. */
 const BORED = 16;
 
-export function createSky(scene: Scene, art: Art) {
+export function createSky(scene: Scene, art: Art, omitSun = false) {
 	const { layout, depth, width, horizon, brush, terrain } = scene;
 	const radius = layout.sun.radius / 2;
 	const wideScene = layout.kind === "wide";
@@ -247,7 +247,7 @@ export function createSky(scene: Scene, art: Art) {
 		draw(seconds: number, idle: number, hurrying: boolean) {
 			blend(skies, skySlide() - MARGIN);
 			drawStars();
-			drawSun(seconds, idle, hurrying);
+			if (!omitSun) drawSun(seconds, idle, hurrying);
 			const x = wrap(Math.round(drift()) + skySlide());
 			blend(art.cloud, x);
 			blend(art.cloud, x - width);

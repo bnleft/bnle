@@ -44,6 +44,10 @@ export type WorldOptions = {
 	say: HTMLElement;
 	/** Hours the clock is ahead of real time, after a visitor poked the sun. */
 	hourShift?: number;
+	/** Starting horizontal pan offset in picture pixels, so the first frame matches restored scroll. */
+	initialPan?: number;
+	/** Leave the sun and moon out of the canvas, used when baking the static still pictures. */
+	omitSun?: boolean;
 	/** Starting world clock in seconds. Defaults to real time of day so reloads stay continuous. */
 	startTime?: number;
 	/** Residents captured just before a reload, so walkers pick up where they left off. */
@@ -62,6 +66,8 @@ export async function startWorld({
 	stage,
 	say,
 	hourShift = 0,
+	initialPan = 0,
+	omitSun = false,
 	startTime,
 	savedResidents,
 	signal,
@@ -122,7 +128,7 @@ export async function startWorld({
 		terrain,
 		time: Math.max(0, origin - 24 / 30),
 		beat: 0,
-		camera: 0,
+		camera: initialPan,
 		sky: skyAt(now(), shift),
 		top: 0,
 		bottom: height,
@@ -156,7 +162,7 @@ export async function startWorld({
 	const robots = createRobots(scene);
 	const scenery = createScenery(scene, art, robots);
 	const residents = createResidents(scene);
-	const sky = createSky(scene, art);
+	const sky = createSky(scene, art, omitSun);
 	const foreground = createForeground(scene, art);
 
 	// ---- the links stay on what they are painted on
@@ -183,7 +189,7 @@ export async function startWorld({
 
 	// ---- one picture of the world
 
-	let panned = 0;
+	let panned = initialPan;
 	let idle = 0;
 	let wantedLean = 0;
 	let leanTimer: ReturnType<typeof setTimeout> | undefined;

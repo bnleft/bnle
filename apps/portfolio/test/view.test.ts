@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projects } from "../src/data/links.ts";
+import { moonShadowPath } from "../src/world/depth.ts";
 import { type Kind, layouts } from "../src/world/layout.ts";
 import { openView, panKey, signAt, signSpots } from "../src/world/look.ts";
 import { seeded } from "../src/world/scene.ts";
@@ -54,6 +55,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 	const run = (saved: string | null, tall: boolean) => {
 		const scrolled: number[] = [];
 		const edge: Record<string, string> = {};
+		const vars: Record<string, string> = {};
 		const history = { scrollRestoration: "auto" };
 		const view = {
 			scrollWidth: 2000,
@@ -82,12 +84,22 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 				innerHeight: 844,
 				scrollTo: (_x: number, y: number) => scrolled.push(y),
 			},
-			{ documentElement: { dataset: edge } },
+			{
+				documentElement: {
+					dataset: edge,
+					style: {
+						setProperty: (k: string, v: string) => {
+							vars[k] = v;
+						},
+					},
+				},
+			},
 		);
 		return {
 			scrollLeft: view.scrollLeft,
 			scrollY: scrolled[0],
 			edge: edge["edge"],
+			orbX: vars["--orb-x"],
 			restoration: history.scrollRestoration,
 		};
 	};
@@ -95,6 +107,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 		scrollLeft: 500,
 		scrollY: 0,
 		edge: undefined,
+		orbX: undefined,
 		restoration: "auto",
 	});
 	assert.deepEqual(
@@ -103,6 +116,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			scrollLeft: 200,
 			scrollY: 40,
 			edge: "",
+			orbX: "-4.335cqw",
 			restoration: "manual",
 		},
 	);
@@ -112,6 +126,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			scrollLeft: 500,
 			scrollY: 420,
 			edge: "bottom",
+			orbX: undefined,
 			restoration: "manual",
 		},
 	);
@@ -122,9 +137,16 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			scrollLeft: 500,
 			scrollY: 0,
 			edge: undefined,
+			orbX: undefined,
 			restoration: "auto",
 		},
 	);
+});
+
+test("moonShadowPath works on its own across lunar phases", () => {
+	const alone = new Function("p", `return (${moonShadowPath.toString()})(p)`);
+	assert.equal(alone(0), "M0-100A100 100 0 0 0 0 100A100.0 100 0 0 0 0-100Z");
+	assert.equal(alone(0.5), "M0-100A100 100 0 0 1 0 100A100.0 100 0 0 0 0-100Z");
 });
 
 test("seeded produces identical sequences across reloads", () => {
