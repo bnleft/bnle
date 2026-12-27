@@ -264,6 +264,16 @@ export async function runChecks() {
 			check("they don't pile up", residents.falling() === 0);
 		},
 		idle({ world, run }) {
+			const seen = new Set<number>();
+			for (let i = 0; i < 20; i++) {
+				run(1);
+				seen.add(world.inspect.scene.camera);
+			}
+			check(
+				"the view stands still until someone looks around",
+				seen.size === 1 && seen.has(0),
+				`${seen.size} places`,
+			);
 			run(20);
 			const { inspect } = world;
 			check(

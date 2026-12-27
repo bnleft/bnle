@@ -15,7 +15,7 @@ import { type Thing, createTerrain } from "./terrain";
 
 /** Safari shows the page behind the clock and its toolbar, outside the window's own height. In CSS pixels. */
 const BEHIND_BARS = 120;
-/** The longest step the world ever takes at once. After a pause it carries on instead of jumping ahead. */
+/** The longest step the world ever takes at once. Coming back to the tab, it carries on instead of jumping ahead. */
 const LONGEST_STEP = 0.08;
 const FLOW_STEP = 1 / 40;
 
@@ -188,12 +188,11 @@ export async function startWorld({
 	let lastCamera = Number.NaN;
 
 	function moveCamera(seconds: number) {
-		const sway = Math.sin(scene.time * 0.32) * (kind === "wide" ? 13 : 11);
 		const lookAround =
 			kind === "wide" && scene.pointer.over
 				? (scene.pointer.x - width / 2) * 0.012
 				: 0;
-		const away = panned + sway + lookAround - scene.camera;
+		const away = panned + lookAround - scene.camera;
 		scene.camera += away * (Math.abs(away) > 30 ? 1 : Math.min(1, seconds * 9));
 		const rounded = Math.round(scene.camera * 2);
 		if (rounded === lastCamera) return;
@@ -577,12 +576,9 @@ export async function startWorld({
 		last = time;
 		frame(seconds);
 	}
-	const pause = () => {
+	signal.addEventListener("abort", () => {
 		running = false;
 		cancelAnimationFrame(loop);
-	};
-	signal.addEventListener("abort", () => {
-		pause();
 		clearTimeout(leanTimer);
 		stage.style.transform = "";
 		for (const element of [...signLinks.values(), ...planks, sunButton])
@@ -611,7 +607,6 @@ export async function startWorld({
 			last = performance.now();
 			loop = requestAnimationFrame(tick);
 		},
-		pause,
 		/** Where the view is, in picture pixels from the middle. */
 		pan(offset: number) {
 			panned = offset;

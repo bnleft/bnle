@@ -21,7 +21,6 @@ export function startView(root: HTMLElement) {
 	const canvas = find<HTMLCanvasElement>(root, "canvas");
 	const say = find(root, "[data-say]");
 	const sun = find<HTMLButtonElement>(root, "[data-sun]");
-	const pause = find<HTMLButtonElement>(root, "[data-pause]");
 	const arrows = [
 		...root.querySelectorAll<HTMLButtonElement>("button[data-look]"),
 	];
@@ -34,7 +33,6 @@ export function startView(root: HTMLElement) {
 	let starting: AbortController | undefined;
 	/** Hours the clock is ahead because someone poked the sun. */
 	let shift = 0;
-	let paused = false;
 
 	// ---- the light, for the still picture and the colour around the world
 
@@ -53,7 +51,6 @@ export function startView(root: HTMLElement) {
 		starting?.abort();
 		world = undefined;
 		root.classList.remove("alive");
-		pause.hidden = true;
 		sun.hidden = false;
 		showLight();
 		look();
@@ -79,9 +76,8 @@ export function startView(root: HTMLElement) {
 			if (mine.signal.aborted) return;
 			world = next;
 			root.classList.add("alive");
-			pause.hidden = false;
 			look();
-			if (!paused) world.run();
+			world.run();
 		} catch (problem) {
 			if (mine.signal.aborted) return;
 			// The still picture and every link are already there, so the page simply stays as it is.
@@ -96,25 +92,16 @@ export function startView(root: HTMLElement) {
 	calm.addEventListener("change", wake);
 
 	sun.addEventListener("click", () => {
-		if (world && !paused) {
+		if (world) {
 			world.toggleSun();
 			showLight();
 			return;
 		}
 		// Nothing moves, so the light changes at once.
-		const waking = world || (starting && !starting.signal.aborted);
-		shift = (world?.hourShift() ?? shift) ? 0 : 12;
-		// A world that is paused, or still loading, starts again with the new hour.
-		world = undefined;
-		if (waking) wake();
+		shift = shift ? 0 : 12;
+		// A world that is still loading starts again with the new hour.
+		if (starting && !starting.signal.aborted) wake();
 		else showLight();
-	});
-
-	pause.addEventListener("click", () => {
-		paused = !paused;
-		pause.setAttribute("aria-pressed", String(paused));
-		if (paused) world?.pause();
-		else world?.run();
 	});
 
 	// ---- looking around

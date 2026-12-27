@@ -264,39 +264,6 @@ body:has(.world) {
 .world .look[aria-disabled="true"]:focus-visible {
 	opacity: 0.5;
 }
-.world .pause {
-	top: calc(12px + env(safe-area-inset-top));
-	right: calc(12px + env(safe-area-inset-right));
-	width: 32px;
-	height: 32px;
-	opacity: 0.75;
-}
-.world .pause::after {
-	content: "";
-	position: absolute;
-	inset: -8px;
-}
-.world .pause::before {
-	content: "";
-	width: 12px;
-	height: 14px;
-	background: currentColor;
-	clip-path: polygon(
-		0 0,
-		36% 0,
-		36% 100%,
-		0 100%,
-		0 0,
-		64% 0,
-		100% 0,
-		100% 100%,
-		64% 100%,
-		64% 0
-	);
-}
-.world .pause[aria-pressed="true"]::before {
-	clip-path: polygon(10% 0, 100% 50%, 10% 100%);
-}
 @media (hover: hover) {
 	.world .control:hover {
 		background: #fada5e;

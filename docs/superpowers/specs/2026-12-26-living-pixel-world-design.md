@@ -75,7 +75,7 @@ Sunrise uses the sunset artwork.
 ### Depth
 
 - Everything has a foot line. Characters pass behind what stands in front of them and shrink with distance.
-- Near things slide further than far things as the view moves, and the view sways slightly so the layers never sit still.
+- Near things slide further than far things as the view moves. The view stands still until someone looks around.
 - Past the edges of the picture, sky and ground continue as a mirror image, so panning never shows a cut.
 
 ### Things to find
@@ -123,7 +123,7 @@ Everything is inside `apps/portfolio/`.
 
 ```
 src/data/links.ts            projects and profiles: name, link, description, icon, owner, landmark
-src/components/World.astro   heading, links, sun button, arrows, pause button, still picture, canvas
+src/components/World.astro   heading, links, sun button, arrows, still picture, canvas
 src/world/                   the engine: one file each for clock, light, layout, depth and camera,
                              water and ground, residents, signs, things to find, and start-up
 src/assets/world/            finished artwork the site downloads (wide/ and tall/)
@@ -148,8 +148,7 @@ The prototype's engine is a guide, not code to paste in. It is a single dense fi
 - Links are positioned over their painted signs and stay there as the view moves.
 - **Before the world is ready:** a still picture of the world with signs painted in, in the matching light (day, sunset or night). The living version fades in over it.
 - **Without JavaScript, or if the world fails to start:** the daytime still picture and all links stay and work.
-- **With reduced motion switched on:** the still world in the right light for the time, updated each minute. No sway, no characters moving, no tipping, shaking or falling bruhs. The sun button switches the light at once, and hovering still shows descriptions. (The prototype only draws one frame here, so this is new work.)
-- A small pause button in the same pixel style as the arrows stops all movement, for anyone who finds it distracting. (New.)
+- **With reduced motion switched on:** the still world in the right light for the time, updated each minute. No characters moving, no tipping, shaking or falling bruhs. The sun button switches the light at once, and hovering still shows descriptions. (The prototype only draws one frame here, so this is new work.)
 
 ### Links and visits
 
@@ -215,7 +214,7 @@ It goes live only after Bryant has seen the preview on his own phone. Work happe
 
 1. Descriptions follow the current site, except Shapens, which becomes "Robotics and agents lab".
 2. Project icons come from this repo and no longer from each project's website.
-3. There is a small pause button on screen.
+3. ~~There is a small pause button on screen.~~ Bryant had it removed, along with the slow sideways sway.
 4. Sunrise reuses the sunset artwork.
 5. On a laptop, the opening view is centred on the name, so the beach on the right and part of the studio on the left need a pan.
 6. The signpost gets bigger, most of all on phones, and the ground around it is repainted to fit.
