@@ -290,15 +290,22 @@ html[data-light="night"] .world .sun {
 
 @media (max-aspect-ratio: 9 / 10) {
 	:is(html, body):has(.world) {
+		--bottom-edge: #569392;
 		background: #4289d5;
 	}
 	html[data-light="sunset"]:has(.world),
 	html[data-light="sunset"] body:has(.world) {
+		--bottom-edge: #54726d;
 		background: #425ea0;
 	}
 	html[data-light="night"]:has(.world),
 	html[data-light="night"] body:has(.world) {
+		--bottom-edge: #15284c;
 		background: #21234e;
+	}
+	html[data-edge="bottom"]:has(.world),
+	html[data-edge="bottom"] body:has(.world) {
+		background: var(--bottom-edge);
 	}
 	.world .view {
 		overflow: hidden;
@@ -306,6 +313,15 @@ html[data-light="night"] .world .sun {
 	.world .scene {
 		width: 100%;
 		aspect-ratio: 756 / 2388;
+	}
+	.world .scene::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0;
+		height: 22px;
+		background: linear-gradient(to bottom, transparent, var(--bottom-edge));
+		pointer-events: none;
+		z-index: 1;
 	}
 	.world .still {
 		background-image: var(--tall-day);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projects } from "../src/data/links.ts";
 import { type Kind, layouts } from "../src/world/layout.ts";
-import { panKey, signAt, signSpots } from "../src/world/look.ts";
+import { openView, panKey, signAt, signSpots } from "../src/world/look.ts";
+import { seeded } from "../src/world/scene.ts";
 
 const press = (key: string, held: object = {}) =>
 	panKey({
@@ -47,4 +48,90 @@ for (const kind of ["wide", "tall"] as Kind[]) {
 
 test("at the very end of the phone world, the last sign is the one that speaks", () => {
 	assert.equal(signAt(signSpots(layouts.tall), 1), "bruhs");
+});
+
+test("openView works on its own, centering on a fresh visit and restoring scroll on reload", () => {
+	const run = (saved: string | null, tall: boolean) => {
+		const scrolled: number[] = [];
+		const edge: Record<string, string> = {};
+		const history = { scrollRestoration: "auto" };
+		const view = {
+			scrollWidth: 2000,
+			clientWidth: 1000,
+			scrollLeft: 0,
+			getBoundingClientRect: () => ({
+				width: tall ? 390 : 2000,
+				height: tall ? 1230 : 760,
+			}),
+		};
+		const fn = new Function(
+			"view",
+			"matchMedia",
+			"sessionStorage",
+			"history",
+			"window",
+			"document",
+			`(${openView.toString()})(view)`,
+		);
+		fn(
+			view,
+			() => ({ matches: tall }),
+			{ getItem: () => saved },
+			history,
+			{
+				innerHeight: 844,
+				scrollTo: (_x: number, y: number) => scrolled.push(y),
+			},
+			{ documentElement: { dataset: edge } },
+		);
+		return {
+			scrollLeft: view.scrollLeft,
+			scrollY: scrolled[0],
+			edge: edge["edge"],
+			restoration: history.scrollRestoration,
+		};
+	};
+	assert.deepEqual(run(null, false), {
+		scrollLeft: 500,
+		scrollY: 0,
+		edge: undefined,
+		restoration: "auto",
+	});
+	assert.deepEqual(
+		run(JSON.stringify({ kind: "wide", mid: 0.2, y: 40 }), false),
+		{
+			scrollLeft: 200,
+			scrollY: 40,
+			edge: "",
+			restoration: "manual",
+		},
+	);
+	assert.deepEqual(
+		run(JSON.stringify({ kind: "tall", mid: 0.5, y: 420 }), true),
+		{
+			scrollLeft: 500,
+			scrollY: 420,
+			edge: "bottom",
+			restoration: "manual",
+		},
+	);
+	// Saved position for the other orientation falls back to opening on the name.
+	assert.deepEqual(
+		run(JSON.stringify({ kind: "tall", mid: 0.5, y: 420 }), false),
+		{
+			scrollLeft: 500,
+			scrollY: 0,
+			edge: undefined,
+			restoration: "auto",
+		},
+	);
+});
+
+test("seeded produces identical sequences across reloads", () => {
+	const a = seeded(505);
+	const b = seeded(505);
+	const listA = Array.from({ length: 10 }, () => a());
+	const listB = Array.from({ length: 10 }, () => b());
+	assert.deepEqual(listA, listB);
+	assert.ok(listA.every((n) => n >= 0 && n < 1));
 });

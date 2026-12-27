@@ -4,14 +4,57 @@ import { type Light, skyAt } from "./clock";
 import type { World } from "./engine";
 import { type Kind, layouts } from "./layout";
 import { lookAtName, panKey, signAt, signSpots } from "./look";
+import type { ResidentState } from "./residents";
 
 /** The same line is in world.css. */
 const TALL = "(max-aspect-ratio: 9 / 10)";
+const SHIFT_KEY = "world:shift";
+const VIEW_KEY = "world:view";
+const RESIDENTS_KEY = "world:residents";
 
 function find<T extends HTMLElement>(root: HTMLElement, selector: string) {
 	const element = root.querySelector<T>(selector);
 	if (!element) throw new Error(`The world's page has no ${selector}`);
 	return element;
+}
+
+function readShift() {
+	try {
+		return Number(sessionStorage.getItem(SHIFT_KEY)) === 12 ? 12 : 0;
+	} catch {
+		return 0;
+	}
+}
+
+function saveShift(hours: number) {
+	try {
+		if (hours) sessionStorage.setItem(SHIFT_KEY, String(hours));
+		else sessionStorage.removeItem(SHIFT_KEY);
+	} catch {}
+}
+
+function takeResidents(kind: Kind) {
+	try {
+		const raw = sessionStorage.getItem(RESIDENTS_KEY);
+		if (!raw) return undefined;
+		sessionStorage.removeItem(RESIDENTS_KEY);
+		const saved = JSON.parse(raw) as {
+			kind?: string;
+			at?: number;
+			bruhs?: ResidentState[];
+		};
+		if (
+			saved.kind !== kind ||
+			typeof saved.at !== "number" ||
+			!Array.isArray(saved.bruhs)
+		)
+			return undefined;
+		const elapsed = (Date.now() - saved.at) / 1000;
+		if (elapsed < 0 || elapsed > 60) return undefined;
+		return { bruhs: saved.bruhs, elapsed };
+	} catch {
+		return undefined;
+	}
 }
 
 /** Bring the page to life: wake the world up, and let visitors look around in it. */
@@ -32,7 +75,7 @@ export function startView(root: HTMLElement) {
 	let world: World | undefined;
 	let starting: AbortController | undefined;
 	/** Hours the clock is ahead because someone poked the sun. */
-	let shift = 0;
+	let shift = readShift();
 
 	// ---- the light, for the still picture and the colour around the world
 
@@ -59,6 +102,7 @@ export function startView(root: HTMLElement) {
 		const mine = new AbortController();
 		starting = mine;
 		const kind: Kind = tall.matches ? "tall" : "wide";
+		const savedResidents = takeResidents(kind);
 		try {
 			const { startWorld } = await import("./engine");
 			const next = await startWorld({
@@ -67,6 +111,7 @@ export function startView(root: HTMLElement) {
 				stage,
 				say,
 				hourShift: shift,
+				savedResidents,
 				signal: mine.signal,
 				onPoint: (id) => {
 					for (const sign of signs)
@@ -87,6 +132,7 @@ export function startView(root: HTMLElement) {
 	}
 	tall.addEventListener("change", () => {
 		lookAtName(view);
+		saveView();
 		wake();
 	});
 	calm.addEventListener("change", wake);
@@ -94,11 +140,14 @@ export function startView(root: HTMLElement) {
 	sun.addEventListener("click", () => {
 		if (world) {
 			world.toggleSun();
+			shift = world.hourShift();
+			saveShift(shift);
 			showLight();
 			return;
 		}
 		// Nothing moves, so the light changes at once.
 		shift = shift ? 0 : 12;
+		saveShift(shift);
 		// A world that is still loading starts again with the new hour.
 		if (starting && !starting.signal.aborted) wake();
 		else showLight();
@@ -109,14 +158,32 @@ export function startView(root: HTMLElement) {
 	const room = () => view.scrollWidth - view.clientWidth;
 	/** Where the view is, from 0 on the left to 1 on the right. */
 	let middle = 0.5;
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	const spots = {
 		wide: signSpots(layouts.wide),
 		tall: signSpots(layouts.tall),
 	};
 
+	function saveView() {
+		try {
+			sessionStorage.setItem(
+				VIEW_KEY,
+				JSON.stringify({
+					kind: tall.matches ? "tall" : "wide",
+					mid: Number(middle.toFixed(4)),
+					y: Math.round(window.scrollY),
+				}),
+			);
+		} catch {}
+	}
+
 	function look() {
 		const left = view.scrollLeft;
 		if (room() > 0) middle = left / room();
+		document.documentElement.dataset["edge"] =
+			tall.matches && window.scrollY > 160 ? "bottom" : "";
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(saveView, 120);
 		world?.pan(
 			((left - room() / 2) / view.scrollWidth) * (layouts.wide.width / 2),
 		);
@@ -151,6 +218,20 @@ export function startView(root: HTMLElement) {
 		arrow.addEventListener("click", () => turn(Number(arrow.dataset["look"])));
 	view.addEventListener("scroll", look, { passive: true });
 	window.addEventListener("scroll", look, { passive: true });
+	window.addEventListener("pagehide", () => {
+		saveView();
+		if (!world) return;
+		try {
+			sessionStorage.setItem(
+				RESIDENTS_KEY,
+				JSON.stringify({
+					kind: tall.matches ? "tall" : "wide",
+					at: Date.now(),
+					bruhs: world.saveResidents(),
+				}),
+			);
+		} catch {}
+	});
 	window.addEventListener("resize", () => {
 		view.scrollLeft = middle * room();
 		look();

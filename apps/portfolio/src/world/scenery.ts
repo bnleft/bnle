@@ -6,7 +6,7 @@ import { drawWord } from "./letters";
 import { studioLogo } from "./logo";
 import { along, drawBruh, drawShadow } from "./residents";
 import type { Robots } from "./robots";
-import { type Scene, pick, random, thereAndBack } from "./scene";
+import { type Scene, pick, random, seeded, thereAndBack } from "./scene";
 
 const FIRE = [
 	"",
@@ -518,7 +518,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 
 	let fish: { x: number; y: number; direction: 1 | -1; part: number } | null =
 		null;
-	let nextFish = 3;
+	let nextFish = scene.time + 3;
 	function jumpFish(seconds: number) {
 		if (!fish && scene.time > nextFish) {
 			nextFish = scene.time + random(5, 11);
@@ -561,7 +561,7 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 		part: number;
 		sway: number;
 	}[] = [];
-	let nextLetter = 0;
+	let nextLetter = scene.time;
 	function floatLetters(seconds: number) {
 		if (scene.time > nextLetter) {
 			nextLetter = scene.time + (lit("ogling") ? 0.16 : 1.5);
@@ -655,12 +655,14 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 	const windowFeet = layout.windows.map(([x, y]) =>
 		terrain.footAt(x / 2, y / 2),
 	);
+	const flyRandom = seeded(wideScene ? 303 : 404);
 	const fireflies = Array.from({ length: wideScene ? 26 : 44 }, () => {
-		const index = pick(terrain.grass as unknown as number[]);
+		const index =
+			terrain.grass[Math.floor(flyRandom() * terrain.grass.length)] ?? 0;
 		return {
 			x: index % scene.width,
 			y: Math.floor(index / scene.width),
-			beat: random(0, 6),
+			beat: flyRandom() * 6,
 		};
 	});
 

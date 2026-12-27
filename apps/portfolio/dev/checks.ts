@@ -39,13 +39,14 @@ export async function runChecks() {
 	const check = (name: string, passed: boolean, detail: unknown = "") =>
 		write(`${passed ? "PASS" : "FAIL"} ${kind}: ${name} ${detail}`.trimEnd());
 
-	const fresh = async () => {
+	const fresh = async (startTime?: number) => {
 		const stop = new AbortController();
 		const world = await startWorld({
 			kind,
 			canvas,
 			stage,
 			say,
+			startTime,
 			signal: stop.signal,
 		});
 		world.inspect.drawEverything(true);
@@ -55,7 +56,7 @@ export async function runChecks() {
 	};
 	const still = query.get("still") as keyof typeof stillTimes | null;
 	if (still) {
-		const { world } = await fresh();
+		const { world } = await fresh(0);
 		world.inspect.setTime(stillTimes[still]);
 		for (let i = 0; i < 40; i++) world.frame(1 / 20);
 		// Leave out anybody in front of a sign: in a still picture they would never move on.

@@ -3,7 +3,7 @@ import { destination, profiles, projects } from "@/data/links";
 import { type Light, skyAt } from "@/world/clock";
 import { sunButtonHeight, sunHeight } from "@/world/depth";
 import { layouts, signSize } from "@/world/layout";
-import { lookAtName } from "@/world/look";
+import { openView } from "@/world/look";
 import { stillTimes } from "@/world/stills";
 import "@/world/world.css";
 
@@ -97,8 +97,8 @@ const planks = profiles.map((profile, i) => ({
 }));
 
 // Runs before anything is drawn, so the first picture is already in the right light.
-const pickLight = `document.documentElement.dataset.light=(${skyAt})(new Date()).light`;
-const openOnName = `(${lookAtName})(document.querySelector(".world .view"))`;
+const pickLight = `(()=>{let s=0;try{s=Number(sessionStorage.getItem("world:shift"))===12?12:0}catch{}document.documentElement.dataset.light=(${skyAt})(new Date(),s).light})()`;
+const openOnName = `(${openView})(document.querySelector(".world .view"))`;
 ---
 
 <script is:inline set:html={pickLight} />

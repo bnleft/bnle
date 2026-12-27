@@ -45,3 +45,35 @@ export function lookAtName(view: HTMLElement) {
 	const wide = width > height && height > window.innerHeight;
 	window.scrollTo(0, wide ? height * 0.63 - window.innerHeight * 0.55 : 0);
 }
+
+/**
+ * Restore where the visitor was looking on refresh, or open on the name on a fresh visit.
+ * Serialized inline into the page before first paint, so it must stay self-contained.
+ */
+export function openView(view: HTMLElement) {
+	const tall = matchMedia("(max-aspect-ratio: 9 / 10)").matches;
+	const kind = tall ? "tall" : "wide";
+	let saved: { kind?: string; mid?: number; y?: number } | null = null;
+	try {
+		const raw = sessionStorage.getItem("world:view");
+		if (raw) saved = JSON.parse(raw);
+	} catch {}
+	if (
+		saved &&
+		saved.kind === kind &&
+		typeof saved.mid === "number" &&
+		typeof saved.y === "number"
+	) {
+		if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+		const room = view.scrollWidth - view.clientWidth;
+		view.scrollLeft = Math.max(0, Math.min(1, saved.mid)) * Math.max(0, room);
+		window.scrollTo(0, Math.max(0, saved.y));
+		document.documentElement.dataset["edge"] =
+			tall && saved.y > 160 ? "bottom" : "";
+		return;
+	}
+	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+	const { width, height } = view.getBoundingClientRect();
+	const wide = width > height && height > window.innerHeight;
+	window.scrollTo(0, wide ? height * 0.63 - window.innerHeight * 0.55 : 0);
+}

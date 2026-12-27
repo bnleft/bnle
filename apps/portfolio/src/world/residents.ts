@@ -1,6 +1,6 @@
 import type { Brush } from "./brush";
 import type { Path, Point } from "./layout";
-import { type Scene, pick, random } from "./scene";
+import { type Scene, pick, random, seeded, thereAndBack } from "./scene";
 
 const TURN = Math.PI * 2;
 /** The nearest angle at which a face is the right way up. */
@@ -154,8 +154,20 @@ type Falling = {
 	left: number;
 };
 
+export type ResidentState = {
+	x: number;
+	y: number;
+	angle: number;
+	progress: number;
+	direction: 1 | -1;
+	wait: number;
+	from: number;
+	to: number;
+};
+
 export function createResidents(scene: Scene) {
 	const { layout, depth, terrain } = scene;
+	const rand = seeded(layout.kind === "wide" ? 505 : 606);
 	const bruhs: Bruh[] = [];
 	const falling: Falling[] = [];
 	const add = (role: Role, [x, y]: Point = [0, 0], more: Partial<Bruh> = {}) =>
@@ -169,8 +181,8 @@ export function createResidents(scene: Scene) {
 			hop: 0,
 			asleep: false,
 			stare: 0,
-			wait: random(0, 2),
-			nature: random(0.4, 1),
+			wait: 0,
+			nature: 0.4 + rand() * 0.6,
 			number: 0,
 			progress: 0,
 			direction: 1,
@@ -182,25 +194,44 @@ export function createResidents(scene: Scene) {
 		});
 
 	layout.walks.forEach((path, i) => {
-		const room = along(path, 0).length > depth.radius(path[0][1]) * 16;
+		const { length } = along(path, 0);
+		const room = length > depth.radius(path[0][1]) * 16;
 		for (const second of room ? [0, 1] : [0]) {
-			const progress = second ? random(0.65, 1) : random(0, 0.35);
+			const hops = (i + second) % 2 === 1;
+			const speed = hops ? 30 : 38;
+			const offset = second ? 0.65 + rand() * 0.35 : rand() * 0.35;
+			const phase = thereAndBack((scene.time * speed) / length + offset);
+			const progress = phase.at;
 			const { x, y } = along(path, progress);
 			add("walker", [x, y], {
 				path,
 				progress,
-				direction: second ? -1 : 1,
-				hops: (i + second) % 2 === 1,
+				direction: phase.going ? 1 : -1,
+				hops,
 			});
 		}
 	});
 	layout.loungers.forEach((at, number) => add("lounger", at, { number }));
-	add("archRoller");
-	add("letterHopper");
+	const archCycle = (scene.time % 7) / 7;
+	add("archRoller", [0, 0], {
+		progress: archCycle < 0.7 ? archCycle / 0.7 : 0,
+		wait: archCycle < 0.7 ? 0 : (1 - archCycle) * 7,
+	});
+	const stops = layout.letterTops.points.length;
+	const hopSpan = Math.max(1, (stops - 1) * 2);
+	const hopStep = Math.floor(scene.time / 2.2) % hopSpan;
+	const hopGoing = hopStep < stops - 1;
+	const hopFrom = hopGoing ? hopStep : hopSpan - hopStep;
+	add("letterHopper", layout.letterTops.points[hopFrom], {
+		from: hopFrom,
+		to: hopGoing ? hopFrom + 1 : hopFrom - 1,
+		direction: hopGoing ? 1 : -1,
+		wait: 2.2 - (scene.time % 2.2),
+	});
 	add("napper", layout.nap.at);
 	add("reader", layout.reader.at);
 	layout.campers.forEach((at, number) => add("camper", at, { number }));
-	add("sailor", [0, 0], { progress: 0.2 });
+	add("sailor", [0, 0], { progress: (0.2 + scene.time * 0.018) % 1 });
 
 	const breathe = (bruh: Bruh, swell: number) => {
 		bruh.stretchY = 1 + swell;
@@ -439,6 +470,43 @@ export function createResidents(scene: Scene) {
 
 	return {
 		bruhs,
+
+		save(): ResidentState[] {
+			return bruhs.map(
+				({ x, y, angle, progress, direction, wait, from, to }) => ({
+					x,
+					y,
+					angle,
+					progress,
+					direction,
+					wait,
+					from,
+					to,
+				}),
+			);
+		},
+
+		restore(saved: ResidentState[], elapsed: number) {
+			if (saved.length !== bruhs.length) return;
+			const maxStop = layout.letterTops.points.length - 1;
+			saved.forEach((state, i) => {
+				const bruh = bruhs[i];
+				if (!bruh) return;
+				bruh.x = Number.isFinite(state.x) ? state.x : bruh.x;
+				bruh.y = Number.isFinite(state.y) ? state.y : bruh.y;
+				bruh.angle = Number.isFinite(state.angle) ? state.angle : bruh.angle;
+				bruh.progress = Number.isFinite(state.progress)
+					? Math.max(0, Math.min(1, state.progress))
+					: bruh.progress;
+				bruh.direction = state.direction === -1 ? -1 : 1;
+				bruh.wait = Number.isFinite(state.wait) ? Math.max(0, state.wait) : 0;
+				bruh.from = Math.max(0, Math.min(maxStop, Math.round(state.from || 0)));
+				bruh.to = Math.max(0, Math.min(maxStop, Math.round(state.to || 0)));
+			});
+			const steps = Math.min(120, Math.max(0, Math.round(elapsed * 20)));
+			for (let i = 0; i < steps; i++)
+				for (const bruh of bruhs) live(bruh, 1 / 20);
+		},
 
 		live(seconds: number) {
 			for (const bruh of bruhs) {

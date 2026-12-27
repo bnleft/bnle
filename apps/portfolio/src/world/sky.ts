@@ -3,7 +3,7 @@ import { surface } from "./brush";
 import type { Light } from "./clock";
 import { isMoonUp, sunHeight } from "./depth";
 import { drawSnore } from "./residents";
-import { type Scene, random } from "./scene";
+import { type Scene, random, seeded } from "./scene";
 
 const LIGHTS: readonly Light[] = ["sunset", "day", "night"];
 /** Extra sky past each edge of the painting, for when the view slides. */
@@ -46,13 +46,14 @@ export function createSky(scene: Scene, art: Art) {
 		art.cloud.sunset.naturalHeight,
 	);
 
+	const starRandom = seeded(wideScene ? 101 : 202);
 	const stars = Array.from({ length: wideScene ? 46 : 34 }, () => ({
-		x: random(0, width),
-		y: random(0, horizon * 0.6),
-		beat: random(0, 6),
+		x: starRandom() * width,
+		y: starRandom() * horizon * 0.6,
+		beat: starRandom() * 6,
 	}));
 	const rain: { x: number; y: number; floor: number; speed: number }[] = [];
-	let drift = 0;
+	const drift = () => (scene.time * 1.6) % width;
 	let lookX = 0;
 	let lookY = 0;
 	let raining = 0;
@@ -244,18 +245,17 @@ export function createSky(scene: Scene, art: Art) {
 		sunSlide,
 
 		draw(seconds: number, idle: number, hurrying: boolean) {
-			drift = (drift + seconds * 1.6) % width;
 			blend(skies, skySlide() - MARGIN);
 			drawStars();
 			drawSun(seconds, idle, hurrying);
-			const x = wrap(Math.round(drift) + skySlide());
+			const x = wrap(Math.round(drift()) + skySlide());
 			blend(art.cloud, x);
 			blend(art.cloud, x - width);
 		},
 
 		/** Poke the sky at a spot. A cloud rains, and enough poking makes it `"pour"`. */
 		poke(x: number, y: number): "cloud" | "pour" | "sky" {
-			const column = wrap(Math.floor(x) - Math.round(drift) - skySlide());
+			const column = wrap(Math.floor(x) - Math.round(drift()) - skySlide());
 			let cloud = false;
 			for (let j = -6; j <= 6; j += 3) {
 				for (let i = -6; i <= 6; i += 3) {

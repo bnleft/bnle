@@ -6,7 +6,7 @@ import { depthOf, sunButtonHeight, sunHeight } from "./depth";
 import { createForeground } from "./foreground";
 import { type Kind, layouts } from "./layout";
 import { createPace } from "./pace";
-import { type Bruh, createResidents } from "./residents";
+import { type Bruh, type ResidentState, createResidents } from "./residents";
 import { createRobots, robotTalk } from "./robots";
 import { type Scene, pick, random } from "./scene";
 import { createScenery } from "./scenery";
@@ -44,6 +44,10 @@ export type WorldOptions = {
 	say: HTMLElement;
 	/** Hours the clock is ahead of real time, after a visitor poked the sun. */
 	hourShift?: number;
+	/** Starting world clock in seconds. Defaults to real time of day so reloads stay continuous. */
+	startTime?: number;
+	/** Residents captured just before a reload, so walkers pick up where they left off. */
+	savedResidents?: { bruhs: ResidentState[]; elapsed: number };
 	/** Stops the world, or keeps it from starting. */
 	signal: AbortSignal;
 	/** The landmark under the mouse changed. */
@@ -58,6 +62,8 @@ export async function startWorld({
 	stage,
 	say,
 	hourShift = 0,
+	startTime,
+	savedResidents,
 	signal,
 	onPoint,
 }: WorldOptions) {
@@ -105,6 +111,7 @@ export async function startWorld({
 		element.style.left = `${(x / layout.width) * 100}%`;
 		element.style.top = `${(y / layout.height) * 100}%`;
 	};
+	const origin = startTime ?? (Date.now() / 1000) % 86400;
 	const scene: Scene = {
 		layout,
 		depth,
@@ -113,7 +120,7 @@ export async function startWorld({
 		horizon,
 		brush,
 		terrain,
-		time: 0,
+		time: Math.max(0, origin - 24 / 30),
 		beat: 0,
 		camera: 0,
 		sky: skyAt(now(), shift),
@@ -598,9 +605,12 @@ export async function startWorld({
 		}
 	}
 	await warmUp();
+	if (savedResidents)
+		residents.restore(savedResidents.bruhs, savedResidents.elapsed);
 
 	return {
 		frame,
+		saveResidents: residents.save,
 		run() {
 			if (running || signal.aborted) return;
 			running = true;
