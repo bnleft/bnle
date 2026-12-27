@@ -499,10 +499,11 @@ export function createScenery(
 	function drawSleepingRobot([x, y]: Point) {
 		drawShadow(scene, x, y);
 		robots.studio(x, y, 0, { idle: true, asleep: true });
-		brush.rect(x / 2 - 5, y / 2 - 37, 10, 4, "#23263d");
-		brush.rect(x / 2 + 5, y / 2 - 36, 1, 2, "#23263d");
+		brush.rect(x / 2 - 5, y / 2 - 33, 10, 5, "#1c2032");
+		brush.rect(x / 2 - 4, y / 2 - 32, 8, 3, "#2a314a");
+		brush.rect(x / 2 + 5, y / 2 - 32, 1, 3, "#1c2032");
 		for (let bar = 0; bar < Math.floor(scene.time * 1.5) % 4; bar++)
-			brush.rect(x / 2 - 4 + bar * 3, y / 2 - 36, 2, 2, "#8df07a");
+			brush.rect(x / 2 - 4 + bar * 3, y / 2 - 32, 2, 3, "#8df07a");
 	}
 
 	function drawDish() {
@@ -1008,6 +1009,7 @@ export function createScenery(
 					drawShadow(scene, x, y);
 					const jump = busy ? Math.abs(Math.sin(time * 9 + i)) * 12 : 0;
 					robots.lab(x, y - jump, busy ? beat + i : 0, {
+						tinker: true,
 						blink: beat % 23 === i * 5,
 						near: y,
 					});
