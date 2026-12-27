@@ -281,7 +281,7 @@ def main():
         path = os.path.join(SRC, fname)
         clean = chroma_clean(Image.open(path), soft=soft)
         for name, box, tw, th, foot_ratio in items:
-            raw = crop_cell(clean, box, largest_only=name.startswith("far_"))
+            raw = crop_cell(clean, box, largest_only=name.startswith("far_") or name == "house_b")
             sp = scale_sprite(raw, tw, th)
             sprites[name] = (sp, foot_ratio)
             print(f"  {name:12s} {sp.size[0]:3d}x{sp.size[1]:3d}")

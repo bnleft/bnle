@@ -586,12 +586,12 @@ export function createScenery(
 	function drawArcade() {
 		if (!layout.arcadePlayer) return;
 		const { screen, lights } = layout.arcadePlayer;
-		brush.scaled(lights[0] / 2, lights[1] / 2, grand, () => {
+		brush.scaled(lights[0] / 2, lights[1] / 2, 2, () => {
 			for (let i = 0; i < 5; i++) {
 				const on = (Math.floor(scene.time * 4) + i) % 5 < 2;
 				brush.rect(
 					lights[0] / 2 + i * 3,
-					lights[1] / 2 - Math.round(i * 0.6),
+					lights[1] / 2 - Math.round(i * 0.9),
 					2,
 					2,
 					on ? ARCADE[i] : "#3a3d4c",
@@ -599,7 +599,7 @@ export function createScenery(
 			}
 		});
 		const [x, y] = [Math.round(screen[0] / 2), Math.round(screen[1] / 2)];
-		brush.scaled(x, y, grand, () => {
+		brush.scaled(x, y, 2, () => {
 			brush.rect(x - 6, y - 5, 13, 10, "#101630");
 			const paddle = (scene.time * 9) % 20;
 			brush.rect(

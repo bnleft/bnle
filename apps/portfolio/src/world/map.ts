@@ -226,10 +226,10 @@ export const wideMap: WorldMap = {
 		{ id: "arcade", sprite: "arcade", x: 252, y: 816, landmark: "left" },
 		{ id: "shop", sprite: "shop", x: 852, y: 838, landmark: "left" },
 		{ id: "cubes", sprite: "cubes", x: 1238, y: 816, landmark: "bloxed" },
-		{ id: "pad", sprite: "pad", x: 406, y: 876, landmark: "left" },
-		{ id: "crates_l", sprite: "crates", x: 616, y: 856 },
+		{ id: "pad", sprite: "pad", x: 382, y: 874, landmark: "left" },
+		{ id: "crates_l", sprite: "crates", x: 656, y: 852 },
 		{ id: "bush_l1", sprite: "bush", x: 146, y: 842 },
-		{ id: "sea_l1", sprite: "sea_rock_a", x: 108, y: 970 },
+		{ id: "sea_l1", sprite: "sea_rock_a", x: 54, y: 742 },
 
 		// ---- Central BRYANT LE monument, Mints, Signpost & Village
 		{ id: "letters", sprite: "letters", x: 1920, y: 740 },
@@ -238,7 +238,7 @@ export const wideMap: WorldMap = {
 		{ id: "flowers_c1", sprite: "flowers", x: 1785, y: 826 },
 		{ id: "flowers_c2", sprite: "flowers", x: 2060, y: 828 },
 		{ id: "tree_c1", sprite: "tree_pine", x: 1384, y: 998 },
-		{ id: "tree_c2", sprite: "tree_oak", x: 2245, y: 912 },
+		{ id: "tree_c2", sprite: "tree_oak", x: 2170, y: 890 },
 		{ id: "mill", sprite: "mill", x: 1524, y: 1006, landmark: "mints" },
 		{ id: "fence_m", sprite: "fence", x: 1412, y: 1024 },
 		{ id: "house_b", sprite: "house_b", x: 2204, y: 1028 },
@@ -252,7 +252,7 @@ export const wideMap: WorldMap = {
 		{ id: "fence_sw1", sprite: "fence", x: 830, y: 1010 },
 		{ id: "arch", sprite: "arch", x: 1094, y: 1088, landmark: "macroni" },
 		{ id: "tree_sw1", sprite: "tree_oak", x: 356, y: 1096 },
-		{ id: "flowers_sw", sprite: "flowers", x: 676, y: 1122 },
+		{ id: "flowers_sw", sprite: "flowers", x: 644, y: 1146 },
 		{ id: "house", sprite: "house_a", x: 520, y: 1174 },
 		{ id: "fence_sw2", sprite: "fence", x: 242, y: 1168 },
 		{ id: "tree_sw2", sprite: "tree_pine", x: 112, y: 1170 },
@@ -279,7 +279,14 @@ export const wideMap: WorldMap = {
 			flip: true,
 			landmark: "bruhs",
 		},
-		{ id: "beach", sprite: "beach", x: 3504, y: 1024, landmark: "bruhs" },
+		{
+			id: "beach",
+			sprite: "beach",
+			x: 3488,
+			y: 1036,
+			foot: 960,
+			landmark: "bruhs",
+		},
 		{ id: "rock_b", sprite: "rock", x: 3726, y: 1112 },
 		{ id: "bush_b", sprite: "bush", x: 3774, y: 1196 },
 	],
@@ -343,13 +350,13 @@ export const tallMap: WorldMap = {
 			style: "meadow",
 			cliff: 84,
 			blobs: [
-				[168, 2760, 198, 140],
-				[378, 2810, 195, 122],
-				[572, 2790, 212, 140],
+				[168, 2796, 198, 138],
+				[378, 2844, 195, 120],
+				[572, 2826, 212, 138],
 			],
 			hills: [
-				[158, 2728, 135, 64],
-				[564, 2750, 165, 68],
+				[158, 2764, 135, 64],
+				[564, 2786, 165, 68],
 			],
 		},
 		// 6. Bruhs sunny tropical beach (bottom)
@@ -357,11 +364,11 @@ export const tallMap: WorldMap = {
 			style: "beach",
 			cliff: 0,
 			blobs: [
-				[224, 3095, 250, 115],
-				[510, 3108, 252, 110],
-				[200, 3190, 235, 80],
+				[224, 3115, 250, 112],
+				[516, 3124, 252, 108],
+				[200, 3202, 235, 76],
 			],
-			hills: [[388, 3075, 180, 48]],
+			hills: [[388, 3095, 180, 48]],
 		},
 	],
 	roads: [
@@ -383,9 +390,9 @@ export const tallMap: WorldMap = {
 		],
 		// Mints to Shapens peninsula road
 		[
-			[158, 2795, 22],
-			[340, 2815, 24],
-			[536, 2818, 22],
+			[158, 2832, 22],
+			[340, 2852, 24],
+			[536, 2854, 22],
 		],
 	],
 	bridges: [
@@ -423,7 +430,7 @@ export const tallMap: WorldMap = {
 		{ id: "post", sprite: "post", x: 602, y: 1476 },
 
 		// ---- Macroni pasta arch & river rocks
-		{ id: "sea_t1", sprite: "sea_rock_b", x: 406, y: 1806 },
+		{ id: "sea_t1", sprite: "sea_rock_b", x: 648, y: 1858 },
 		{ id: "fence_t3", sprite: "fence", x: 102, y: 1644 },
 		{ id: "arch", sprite: "arch", x: 356, y: 1696, landmark: "macroni" },
 		{ id: "bush_tm", sprite: "bush", x: 682, y: 1648 },
@@ -434,24 +441,24 @@ export const tallMap: WorldMap = {
 		{ id: "cubes", sprite: "cubes", x: 624, y: 2368, landmark: "bloxed" },
 
 		// ---- Mints tower & Shapens dome
-		{ id: "mill", sprite: "mill", x: 136, y: 2784, landmark: "mints" },
-		{ id: "dome", sprite: "dome", x: 548, y: 2816, landmark: "shapens" },
-		{ id: "tree_tp1", sprite: "tree_oak", x: 318, y: 2678 },
-		{ id: "flowers_tp", sprite: "flowers", x: 306, y: 2816 },
-		{ id: "rock_tp1", sprite: "rock", x: 706, y: 2856 },
+		{ id: "mill", sprite: "mill", x: 136, y: 2816, landmark: "mints" },
+		{ id: "dome", sprite: "dome", x: 548, y: 2852, landmark: "shapens" },
+		{ id: "tree_tp1", sprite: "tree_oak", x: 318, y: 2714 },
+		{ id: "flowers_tp", sprite: "flowers", x: 256, y: 2756 },
+		{ id: "rock_tp1", sprite: "rock", x: 726, y: 2888 },
 
 		// ---- Bruhs sunny beach
-		{ id: "firepit_t", sprite: "firepit", x: 376, y: 3106, foot: 3094 },
+		{ id: "firepit_t", sprite: "firepit", x: 336, y: 3102, foot: 3090 },
 		{
 			id: "palm_t",
 			sprite: "palm",
-			x: 676,
-			y: 3156,
+			x: 682,
+			y: 3168,
 			flip: true,
 			landmark: "bruhs",
 		},
-		{ id: "beach_t", sprite: "beach", x: 520, y: 3150, landmark: "bruhs" },
-		{ id: "rock_tb", sprite: "rock", x: 58, y: 3088 },
+		{ id: "beach_t", sprite: "beach", x: 562, y: 3164, landmark: "bruhs" },
+		{ id: "rock_tb", sprite: "rock", x: 58, y: 3102 },
 	],
 };
 
