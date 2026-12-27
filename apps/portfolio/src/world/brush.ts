@@ -1,10 +1,17 @@
 export type Surface = CanvasRenderingContext2D;
 
-export function surface(width: number, height: number): Surface {
+export function surface(
+	width: number,
+	height: number,
+	willRead = false,
+): Surface {
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
 	canvas.height = height;
-	const context = canvas.getContext("2d");
+	const context = canvas.getContext(
+		"2d",
+		willRead ? { willReadFrequently: true } : undefined,
+	);
 	if (!context) throw new Error("This browser can't draw on a canvas");
 	return context;
 }

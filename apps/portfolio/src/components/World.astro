@@ -1,4 +1,5 @@
 ---
+import atlasUrl from "@/assets/world/atlas.webp?url";
 import { destination, profiles, projects } from "@/data/links";
 import { type Light, skyAt } from "@/world/clock";
 import { moonShadowPath, sunButtonHeight, sunHeight } from "@/world/depth";
@@ -104,8 +105,9 @@ const orbSpecs = JSON.stringify(
 	}),
 );
 
-// Runs before anything is drawn, so the first picture and orb are already in the right light and place.
-const pickLight = `(()=>{let s=0;try{s=Number(sessionStorage.getItem("world:shift"))===12?12:0}catch{}const sky=(${skyAt})(new Date(),s),el=document.documentElement,st=el.style,alt=sky.altitude,moon=alt<-0.07;el.dataset.light=sky.light;el.dataset.orb=moon?"moon":"sun";el.dataset.phase=String(sky.phase);for(const[k,hz,h,r]of ${orbSpecs}){const up=moon?-0.07-alt:alt+0.07,rise=Math.min(1,up/0.13),p=Math.max(0,Math.min(1,(up-0.13)/0.82)),y=hz/2+r/2*1.2-rise*r/2*1.62-p*p*(3-2*p)*(hz/2*0.56-r/2*0.42),by=Math.min(hz/2-r*0.2,y);st.setProperty("--"+k+"-orb-y",(y*2/h*100).toFixed(3)+"%");st.setProperty("--"+k+"-sun-y",(by*2/h*100).toFixed(3)+"%")}})()`;
+// Runs before anything is drawn, so the first picture and orb are already in the right light and place,
+// and preloads the shared sprite atlas at 0 ms for visitors who want motion.
+const pickLight = `(()=>{let s=0;try{s=Number(sessionStorage.getItem("world:shift"))===12?12:0}catch{}const sky=(${skyAt})(new Date(),s),el=document.documentElement,st=el.style,alt=sky.altitude,moon=alt<-0.07;el.dataset.light=sky.light;el.dataset.orb=moon?"moon":"sun";el.dataset.phase=String(sky.phase);for(const[k,hz,h,r]of ${orbSpecs}){const up=moon?-0.07-alt:alt+0.07,rise=Math.min(1,up/0.13),p=Math.max(0,Math.min(1,(up-0.13)/0.82)),y=hz/2+r/2*1.2-rise*r/2*1.62-p*p*(3-2*p)*(hz/2*0.56-r/2*0.42),by=Math.min(hz/2-r*0.2,y);st.setProperty("--"+k+"-orb-y",(y*2/h*100).toFixed(3)+"%");st.setProperty("--"+k+"-sun-y",(by*2/h*100).toFixed(3)+"%")}if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const l=document.createElement("link");l.rel="preload";l.as="image";l.type="image/webp";l.href=${JSON.stringify(atlasUrl)};document.head.appendChild(l)}})()`;
 const openOnName = `(()=>{const v=document.querySelector(".world .view");if(v)(${openView})(v,${layouts.wide.depth.slide});const p=document.querySelector("[data-moon-shadow]"),ph=Number(document.documentElement.dataset.phase);if(p&&Number.isFinite(ph))p.setAttribute("d",(${moonShadowPath})(ph))})()`;
 ---
 

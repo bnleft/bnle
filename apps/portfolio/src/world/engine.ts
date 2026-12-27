@@ -129,7 +129,7 @@ export async function startWorld({
 		horizon,
 		brush,
 		terrain,
-		time: Math.max(0, origin - 24 / 30),
+		time: Math.max(0, origin - 1 / 30),
 		beat: 0,
 		camera: initialPan,
 		sky: skyAt(now(), shift),
@@ -637,19 +637,14 @@ export async function startWorld({
 		say.classList.remove("on", "clock");
 	});
 
-	/** Let the world settle, so the first picture is already in full swing. */
-	async function warmUp() {
-		for (let i = 0; i < 24; i++) {
-			if (i % 4 === 0) await breathe();
-			signal.throwIfAborted();
-			everything = true;
-			frame(1 / 30);
-			everything = false;
-		}
-	}
-	await warmUp();
+	/** Paint one crisp full-canvas frame before fading in so no edge is ever unpainted on wake. */
 	if (savedResidents)
 		residents.restore(savedResidents.bruhs, savedResidents.elapsed);
+	await breathe();
+	signal.throwIfAborted();
+	everything = true;
+	frame(1 / 30);
+	everything = false;
 
 	return {
 		frame,

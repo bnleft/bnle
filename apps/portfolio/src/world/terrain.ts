@@ -156,7 +156,7 @@ function segmentDist(
 /** Extract a seamless hand-painted pixel-art tile swatch from the shared atlas. */
 function extractTile(art: Art, name: SpriteName): TileBuf {
 	const [sx, sy, sw, sh] = art.sprites[name];
-	const tmp = surface(sw, sh);
+	const tmp = surface(sw, sh, true);
 	tmp.drawImage(art.atlas, sx, sy, sw, sh, 0, 0, sw, sh);
 	const img = tmp.getImageData(0, 0, sw, sh);
 	return { w: sw, h: sh, px: new Uint32Array(img.data.buffer) };
