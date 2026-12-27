@@ -272,7 +272,9 @@ export function startView(root: HTMLElement) {
 		"wheel",
 		(event) => {
 			const page = document.documentElement;
-			const scrolls = page.scrollHeight > window.innerHeight + 2;
+			// On portrait phone or sideways phone with large vertical scroll, leave vertical wheel alone.
+			const scrolls =
+				tall.matches || page.scrollHeight > window.innerHeight + 60;
 			if (scrolls || event.ctrlKey || room() <= 0) return;
 			if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
 			view.scrollLeft += event.deltaY;
@@ -296,6 +298,12 @@ export function startView(root: HTMLElement) {
 		for (const event of ["pointerleave", "blur"])
 			sign.addEventListener(event, () => world?.point(null));
 	}
+	root.querySelectorAll<HTMLElement>("[data-plank]").forEach((plank, i) => {
+		for (const event of ["pointerenter", "focus"])
+			plank.addEventListener(event, () => world?.pointPlank(i));
+		for (const event of ["pointerleave", "blur"])
+			plank.addEventListener(event, () => world?.pointPlank(null));
+	});
 
 	// Browsers leave a link that is only half in view where it is.
 	root.addEventListener("focusin", ({ target }) => {

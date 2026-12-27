@@ -30,6 +30,8 @@ export type Scene = {
 	pointer: { x: number; y: number; over: boolean };
 	/** The project being pointed at, by its sign or its landmark. */
 	lit: ProjectId | null;
+	/** The signpost plank being pointed at or focused, 0 to 4. */
+	litPlank: number | null;
 	/** 0 upright, 1 fully tipped to the left. */
 	lean: number;
 	/** Draw something at its place in the crowd: things further down the picture hide things further up. */

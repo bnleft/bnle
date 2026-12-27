@@ -1,8 +1,8 @@
-import { type ProjectId, projects } from "@/data/links";
+import { type ProjectId, profiles, projects } from "@/data/links";
 import type { Art } from "./art";
 import { surface } from "./brush";
 import { BOARD_HEIGHT, type Point, signSize } from "./layout";
-import { drawWord } from "./letters";
+import { drawWord, wordWidth } from "./letters";
 import { studioLogo } from "./logo";
 import { along, drawBruh, drawShadow } from "./residents";
 import type { Robots } from "./robots";
@@ -32,11 +32,11 @@ export type Sign = {
 	studio: boolean;
 };
 
-/** Paint each sign once: posts, board, icon and name. */
+/** Paint each sign board once (posts are drawn planted on the ground so hovering only lifts the board). */
 function paintSigns(scene: Scene, art: Art): Sign[] {
 	return projects.map(({ id, name, studio }) => {
 		const { width, height } = signSize(name);
-		const board = surface(width, height);
+		const board = surface(width, BOARD_HEIGHT);
 		const fill = (
 			x: number,
 			y: number,
@@ -48,11 +48,6 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 			board.fillRect(x, y, w, h);
 		};
 		const rim = studio ? "#0a0a0c" : "#4a2f22";
-		for (const post of [7, width - 11]) {
-			fill(post - 1, BOARD_HEIGHT - 2, 5, 11, "#2a1c1c");
-			fill(post, BOARD_HEIGHT - 2, 3, 10, "#8a5a3a");
-			fill(post, BOARD_HEIGHT - 2, 1, 10, "#b57a4a");
-		}
 		fill(1, 0, width - 2, BOARD_HEIGHT, rim);
 		fill(0, 1, width, BOARD_HEIGHT - 2, rim);
 		fill(1, 1, width - 2, BOARD_HEIGHT - 2, studio ? "#4b4f63" : "#c99a5e");
@@ -86,12 +81,84 @@ function paintSigns(scene: Scene, art: Art): Sign[] {
 	});
 }
 
+type PaintedPlank = {
+	x: number;
+	y: number;
+	normal: HTMLCanvasElement;
+	lit: HTMLCanvasElement;
+};
+
+/** Paint each navigation signpost label in crisp pixel art, tilted to match its wooden plank. */
+function paintPlanks(scene: Scene, art: Art): PaintedPlank[] {
+	return profiles.map((profile, i) => {
+		const [x, y, tilt] = scene.layout.planks[i] ?? [0, 0, 0, 0];
+		const label = profile.name === "X" ? "" : profile.name;
+		const iconSize = label ? 11 : 12;
+		const gap = label ? 3 : 0;
+		const textW = label ? wordWidth(label) : 0;
+		const contentW = iconSize + gap + textW;
+		const pad = 4;
+		const w = contentW + pad * 2;
+		const h = 16;
+		const angle = (tilt * Math.PI) / 180;
+		const outW = Math.ceil(
+			Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle)),
+		);
+		const outH = Math.ceil(
+			Math.abs(w * Math.sin(angle)) + Math.abs(h * Math.cos(angle)),
+		);
+
+		const make = (fg: string, shadow: string) => {
+			const flat = surface(w, h);
+			const icon = art.profileIcons[profile.icon];
+			if (icon) {
+				const stamp = (color: string, dy: number) => {
+					const glyph = surface(iconSize, iconSize);
+					glyph.drawImage(icon, 0, 0, iconSize, iconSize);
+					glyph.globalCompositeOperation = "source-in";
+					glyph.fillStyle = color;
+					glyph.fillRect(0, 0, iconSize, iconSize);
+					flat.drawImage(
+						glyph.canvas,
+						pad,
+						Math.floor((h - iconSize) / 2) + dy,
+					);
+				};
+				stamp(shadow, 1);
+				stamp(fg, 0);
+			}
+			if (label) {
+				const tx = pad + iconSize + gap;
+				const ty = Math.floor((h - 8) / 2);
+				flat.fillStyle = shadow;
+				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty + 1);
+				flat.fillStyle = fg;
+				drawWord((px, py) => flat.fillRect(px, py, 1, 1), label, tx, ty);
+			}
+			const rotated = surface(outW, outH);
+			rotated.imageSmoothingEnabled = false;
+			rotated.translate(outW / 2, outH / 2);
+			rotated.rotate(angle);
+			rotated.drawImage(flat.canvas, -w / 2, -h / 2);
+			return rotated.canvas;
+		};
+
+		return {
+			x: x / 2,
+			y: y / 2,
+			normal: make("#f5e5c4", "#3b1e12"),
+			lit: make("#fada5e", "#261208"),
+		};
+	});
+}
+
 export function createScenery(scene: Scene, art: Art, robots: Robots) {
 	const { layout, depth, terrain, brush } = scene;
 	const wideScene = layout.kind === "wide";
 	/** The wide world is painted in more pixels, so small things and glows are drawn bigger there. */
 	const grand = wideScene ? 1.5 : 1;
 	const signs = paintSigns(scene, art);
+	const planks = paintPlanks(scene, art);
 	const lit = (...ids: ProjectId[]) =>
 		scene.lit !== null && ids.includes(scene.lit);
 	const chance = (perSecond: number, seconds: number) =>
@@ -630,24 +697,51 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 
 	// ---- signs
 
-	function drawSign({ id, x, y, width, height, board }: Sign) {
+	function drawSign({ id, x, y, width, height, board, studio }: Sign) {
 		const left = Math.round(x / 2 - width / 2);
 		const ground = Math.round(y / 2);
+		const posts = height - BOARD_HEIGHT;
+		const [rim, body, shine] = studio
+			? ["#0a0a0c", "#3a3e50", "#636980"]
+			: ["#2a1c1c", "#8a5a3a", "#b57a4a"];
+		// Symmetric posts stay planted in the ground while hovering nudges only the board up.
+		for (const post of [left + 7, left + width - 10]) {
+			brush.rect(post - 1, ground - posts - 2, 5, posts + 2, rim);
+			brush.rect(post, ground - posts - 2, 3, posts + 1, body);
+			brush.rect(post, ground - posts - 2, 1, posts + 1, shine);
+			const footing = terrain.groundAt(post + 1, ground);
+			if (footing === "grass") {
+				for (let blade = -3; blade < 4; blade++)
+					brush.rect(
+						post + 1 + blade,
+						ground - 1 - (blade & 1) - (blade === 0 ? 1 : 0),
+						1,
+						3,
+						blade % 2 ? "#4d8a3a" : "#6aa84a",
+					);
+			} else if (footing === "sand") {
+				brush.rect(post - 2, ground - 1, 7, 2, "#b58b54");
+				brush.rect(post - 1, ground - 1, 5, 1, "#d9b47a");
+			} else {
+				brush.rect(post - 2, ground - 1, 7, 2, "#2a2426");
+			}
+		}
 		brush.target.drawImage(
 			board,
 			left + brush.offset,
 			ground - height - (lit(id) ? 2 : 0),
 		);
-		for (const post of [left + 8, left + width - 10]) {
-			for (let blade = -3; blade < 4; blade++)
-				brush.rect(
-					post + blade,
-					ground - 1 - (blade & 1) - (blade === 0 ? 1 : 0),
-					1,
-					3,
-					blade % 2 ? "#4d8a3a" : "#6aa84a",
-				);
-		}
+	}
+
+	function drawPlanks() {
+		planks.forEach((plank, i) => {
+			const sprite = scene.litPlank === i ? plank.lit : plank.normal;
+			brush.target.drawImage(
+				sprite,
+				Math.round(plank.x - sprite.width / 2) + brush.offset,
+				Math.round(plank.y - sprite.height / 2),
+			);
+		});
 	}
 
 	// ---- light at night
@@ -881,6 +975,11 @@ export function createScenery(scene: Scene, art: Art, robots: Robots) {
 					drawSign(sign);
 				});
 			}
+			const postFoot = terrain.footOf("post");
+			scene.at(postFoot + 0.1, () => {
+				brush.offset = depth.shift(postFoot, scene.camera);
+				drawPlanks();
+			});
 		},
 
 		/** Things in the air, in front of everything that stands. */

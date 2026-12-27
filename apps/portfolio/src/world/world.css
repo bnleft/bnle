@@ -165,8 +165,8 @@ html[data-orb="moon"] .world .orb-mouth {
 	position: absolute;
 	left: 50%;
 	top: var(--wide-sun-y, var(--wide-sun-day));
-	width: 8.8cqw;
-	height: 12.8%;
+	width: calc(var(--wide-orb-w) * 2 / 3);
+	aspect-ratio: 1;
 	translate: -50% -50%;
 	border-radius: 50%;
 	cursor: pointer;
@@ -213,37 +213,17 @@ html[data-orb="moon"] .world .orb-mouth {
 	left: var(--wide-x);
 	top: var(--wide-y);
 	width: var(--wide-w);
+	height: 3.7%;
 	translate: -50% -50%;
 	rotate: var(--wide-tilt);
-	color: var(--paper);
-	font-size: max(12px, 1.12cqw);
-	line-height: 2.25;
-	text-align: center;
-	white-space: nowrap;
-	text-shadow: 0 1px 0 #3a2018, 0 -1px 0 #3a2018, 1px 0 0 #3a2018, -1px 0 0
-		#3a2018;
 }
 .world :is(.sign, .plank) {
 	scroll-margin: 70px 90px;
-}
-.world .plank i {
-	display: inline-block;
-	width: 0.82em;
-	height: 0.82em;
-	margin-right: 0.34em;
-	vertical-align: -0.06em;
-	background: currentColor;
-	mask: var(--icon) center / contain no-repeat;
 }
 @media (hover: hover) {
 	.world .sign:hover .caption {
 		opacity: 1;
 		transform: none;
-	}
-	.world .plank:hover {
-		color: #fada5e;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
 	}
 }
 
@@ -421,8 +401,7 @@ html[data-light="night"] .world .orb {
 	}
 	.world .sun {
 		top: var(--tall-sun-y, var(--tall-sun-day));
-		width: 28cqw;
-		height: 4.9%;
+		width: calc(var(--tall-orb-w) * 2 / 3);
 	}
 	html[data-light="sunset"] .world .sun {
 		top: var(--tall-sun-y, var(--tall-sun-sunset));
@@ -459,9 +438,8 @@ html[data-light="night"] .world .orb {
 		left: var(--tall-x);
 		top: var(--tall-y);
 		width: var(--tall-w);
+		height: 2.05%;
 		rotate: var(--tall-tilt);
-		font-size: 4.5cqw;
-		line-height: 2;
 	}
 	.world .say {
 		font-size: max(15px, 3.6cqw);

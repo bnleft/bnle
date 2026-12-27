@@ -10,6 +10,7 @@ const AIR = 0;
 const WATER = 2;
 const GRASS = 3;
 const SOLID = 4;
+const SAND = 5;
 
 export type Thing = {
 	name: string;
@@ -597,6 +598,12 @@ export function createTerrain(art: Art, layout: Layout, depth: Depth) {
 		drawGround,
 		isAir: (index: number) => material[index] === AIR,
 		isWaterIndex: (index: number) => material[index] === WATER,
+		groundAt(column: number, row: number): "grass" | "sand" | "solid" {
+			const x = Math.max(0, Math.min(width - 1, Math.round(column)));
+			const y = Math.max(0, Math.min(height - 1, Math.round(row)));
+			const m = material[y * width + x];
+			return m === GRASS ? "grass" : m === SAND ? "sand" : "solid";
+		},
 		crater: () => crater,
 		quiet: () => quiet,
 		/** For checks. */

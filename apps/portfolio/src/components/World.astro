@@ -21,11 +21,6 @@ const stills = import.meta.glob<string>(
 		import: "default",
 	},
 );
-const icons = import.meta.glob<string>("../assets/*.svg", {
-	eager: true,
-	query: "?url",
-	import: "default",
-});
 
 const kinds = ["wide", "tall"] as const;
 const lights: Light[] = ["day", "sunset", "night"];
@@ -90,7 +85,7 @@ const signs = projects.map((project) => {
 
 const planks = profiles.map((profile, i) => ({
 	...profile,
-	style: `${style((kind) => {
+	style: style((kind) => {
 		const layout = layouts[kind];
 		const [x, y, tilt, width] = layout.planks[i] ?? [0, 0, 0, 0];
 		return {
@@ -99,7 +94,7 @@ const planks = profiles.map((profile, i) => ({
 			w: percent(width / layout.width),
 			tilt: `${tilt}deg`,
 		};
-	})};--icon:url("${icons[`../assets/${profile.icon}.svg`]}")`,
+	}),
 }));
 
 const orbSpecs = JSON.stringify(
@@ -156,7 +151,7 @@ const openOnName = `(()=>{const v=document.querySelector(".world .view");if(v)($
 					{planks.map(({ name, href, style }) => (
 						<a class="plank" href={href} style={style} target="_blank" rel="noopener noreferrer"
 							data-plank data-link-type="profile" data-destination={name}>
-							<i aria-hidden="true"></i>{name}
+							<span class="sr-only">{name}</span>
 						</a>
 					))}
 				</nav>

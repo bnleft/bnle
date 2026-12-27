@@ -49,7 +49,7 @@ test("tracking names stay as they were", () => {
 });
 
 test("every name can be written in pixel letters", () => {
-	for (const { name } of projects) {
+	for (const { name } of [...projects, ...profiles]) {
 		assert.deepEqual(missingLetters(name), [], name);
 		assert.ok(wordWidth(name) > 0);
 	}

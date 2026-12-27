@@ -136,6 +136,7 @@ export async function startWorld({
 		right: width,
 		pointer: { x: -99, y: -99, over: false },
 		lit: null,
+		litPlank: null,
 		lean: 0,
 		at: (foot, draw) => queue.push({ foot, draw }),
 		say(x, y, text) {
@@ -272,10 +273,28 @@ export async function startWorld({
 		scene.lean += (wantedLean - scene.lean) * Math.min(1, seconds * 2.6);
 		quake = Math.max(0, quake - seconds);
 		const shake = quake ? Math.round(Math.sin(scene.time * 90) * 3) : 0;
-		stage.style.transform =
-			scene.lean > 0.002 || quake
-				? `translate(${shake}px) rotate(${-7 * scene.lean}deg) scale(${1 + 0.16 * scene.lean})`
-				: "";
+		if (scene.lean > 0.002 || quake) {
+			if (kind === "tall") {
+				const box = frameBox.getBoundingClientRect();
+				const pivot =
+					box.height > 0
+						? Math.max(
+								15,
+								Math.min(
+									85,
+									((window.innerHeight / 2 - box.top) / box.height) * 100,
+								),
+							)
+						: 50;
+				stage.style.transformOrigin = `50% ${pivot.toFixed(1)}%`;
+			}
+			const angle = kind === "tall" ? -3.5 : -7;
+			const zoom = kind === "tall" ? 0.14 : 0.16;
+			stage.style.transform = `translate(${shake}px) rotate(${angle * scene.lean}deg) scale(${1 + zoom * scene.lean})`;
+		} else {
+			stage.style.transform = "";
+			stage.style.transformOrigin = "";
+		}
 	}
 
 	/** Everyone and everything that stands somewhere, from far to near. A thing rubs out whoever is behind it. */
@@ -594,6 +613,7 @@ export async function startWorld({
 		cancelAnimationFrame(loop);
 		clearTimeout(leanTimer);
 		stage.style.transform = "";
+		stage.style.transformOrigin = "";
 		for (const element of [...signLinks.values(), ...planks, sunButton])
 			element?.style.removeProperty("transform");
 		sunButton?.style.removeProperty("top");
@@ -631,6 +651,10 @@ export async function startWorld({
 		point(id: ProjectId | null) {
 			sign = id;
 			scene.lit = sign ?? landmark;
+		},
+		/** The navigation signpost plank being pointed at or focused, if any. */
+		pointPlank(index: number | null) {
+			scene.litPlank = index;
 		},
 		toggleSun() {
 			idle = 0;
