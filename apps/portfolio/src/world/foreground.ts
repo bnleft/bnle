@@ -1,7 +1,7 @@
 import type { Art, SpriteName } from "./art";
 import { type Surface, createBrush, surface } from "./brush";
 import { drawBruh } from "./residents";
-import { type Scene, pick, random } from "./scene";
+import { type Scene, pick, random, windAt } from "./scene";
 
 const PEEK_SECONDS = 5.5;
 /** How far a plant at the right edge may slide in. Any further and it covers the last sign. */
@@ -13,17 +13,14 @@ export function createForeground(scene: Scene, art: Art) {
 	const { layout, width, height } = scene;
 	const wideScene = layout.kind === "wide";
 	/** Rows at the bottom of the picture that the close-up plants reach. */
-	const ROWS = wideScene ? 260 : 200;
+	const ROWS = wideScene ? 280 : 220;
 	const layer = surface(width, ROWS);
 	const brush = createBrush(layer);
 	const plants = layout.plants.map(([variant, x, sink]) => {
 		const name = FG_SPRITES[variant % FG_SPRITES.length];
 		const [psx, psy, psw, psh] = art.sprites[name];
-		const scale = wideScene
-			? 0.92 + (variant % 2) * 0.12
-			: 0.72 + (variant % 2) * 0.14;
-		const pw = Math.round(psw * scale);
-		const ph = Math.round(psh * scale);
+		const pw = psw;
+		const ph = psh;
 		const cut = surface(pw, ph);
 		cut.imageSmoothingEnabled = false;
 		if (variant >= FG_SPRITES.length) {
@@ -92,13 +89,20 @@ export function createForeground(scene: Scene, art: Art) {
 						left,
 					);
 				const slices = 8;
+				const breeze = windAt(plant.x + plant.width * 0.5, scene.time, width);
 				for (let i = 0; i < slices; i++) {
 					const from = Math.round((i * plant.height) / slices);
 					const rows = Math.round(((i + 1) * plant.height) / slices) - from;
-					const bend = ((slices - i) / slices) * 3.4;
-					const sway = Math.round(
-						Math.sin(scene.time * 1.1 + plant.x + i * 0.35) * bend,
-					);
+					const flex = (slices - i) / slices;
+					// Coordinated coastal gust bends fronds eastward while gentle flutter ripples each slice
+					const sway =
+						Math.round(
+							(breeze * 5.2 * flex +
+								Math.sin(scene.time * 1.4 + plant.x * 0.02 + i * 0.38) *
+									(1.4 + breeze * 2.2) *
+									flex) /
+								2,
+						) * 2;
 					layer.drawImage(
 						plant.picture,
 						0,

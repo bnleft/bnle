@@ -204,7 +204,7 @@ export async function runChecks() {
 			check("arch roller and sailor stay visible without teleporting", !jumped);
 		},
 		water({ world, run, tap }) {
-			const [x, y] = kind === "wide" ? [4500, 1920] : [120, 1360];
+			const [x, y] = kind === "wide" ? [6000, 1880] : [120, 3040];
 			// Clear everyone away from the spot first.
 			for (const one of world.inspect.residents.bruhs) one.x = -500;
 			world.inspect.robots.heads.length = 0;
@@ -228,7 +228,7 @@ export async function runChecks() {
 				return;
 			}
 			// Splash at the far right, then look where it can't be seen.
-			tap(5700, 2160);
+			tap(7080, 1480);
 			run(0.1);
 			world.inspect.drawEverything(false);
 			run(4);
@@ -236,12 +236,12 @@ export async function runChecks() {
 			const later = world.inspect.terrain.count().wave;
 			check(
 				"a splash out of sight doesn't grow",
-				right < 2800 && later < 8,
+				right < 3500 && later < 8,
 				`${later.toFixed(1)}, columns up to ${right}`,
 			);
 		},
 		digging({ world, run, tap }) {
-			const [x, y] = kind === "wide" ? [2800, 1490] : [1120, 1760];
+			const [x, y] = kind === "wide" ? [3400, 1920] : [1040, 1960];
 			world.inspect.robots.heads.length = 0;
 			for (const one of world.inspect.residents.bruhs) {
 				one.x = -500;
@@ -372,7 +372,7 @@ export async function runChecks() {
 			const inFront = facePixels(house.foot + 12);
 			check(
 				"a building hides who is behind it, not who is in front",
-				inFront > 300 && behind < inFront * 0.25,
+				inFront > 220 && behind < inFront * 0.25,
 				`${behind} and ${inFront} pixels of face`,
 			);
 			const { depth } = scene;

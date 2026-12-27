@@ -5,7 +5,7 @@ import type { Light } from "./clock";
 import type { Depth } from "./depth";
 import type { Layout } from "./layout";
 import { type Blob, type Bridge, type Island, worldMaps } from "./map";
-import { random } from "./scene";
+import { random, windAt } from "./scene";
 
 /** What a pixel is made of, generated directly from the declarative island map. */
 const AIR = 0;
@@ -624,16 +624,20 @@ export async function createTerrain(
 		const spriteName: SpriteName =
 			bridge.kind === "rope" ? "bridge_rope" : "bridge_wood";
 		const [sx, sy, sw, sh] = art.sprites[spriteName];
-		const dw = Math.round(span + 44);
-		const dh = Math.round(
-			bridge.kind === "rope"
-				? Math.max(bridge.deckHalf * 3.2, (dw / sw) * sh * 0.8)
-				: Math.max(bridge.deckHalf * 3.8, (dw / sw) * sh * 0.92),
-		);
+		const level = Math.abs(dy) < 1;
+		// When horizontal, use native 1:1 sprite size on the shared 2x2 pixel grid with zero rotation blur!
+		const dw = level ? sw : Math.round(span + 44);
+		const dh = level
+			? sh
+			: Math.round(
+					bridge.kind === "rope"
+						? Math.max(bridge.deckHalf * 3.2, (dw / sw) * sh * 0.8)
+						: Math.max(bridge.deckHalf * 3.8, (dw / sw) * sh * 0.92),
+				);
 		// Split bridge sprite cleanly at the walkway deck line so characters walk behind the front railing!
 		const splitRatio = bridge.kind === "rope" ? 0.56 : 0.58;
-		const splitSrcY = Math.round(sh * splitRatio);
-		const splitDstY = Math.round(dh * splitRatio);
+		const splitSrcY = Math.round((sh * splitRatio) / 2) * 2;
+		const splitDstY = Math.round((dh * splitRatio) / 2) * 2;
 
 		// Soft rocky/timber bridge abutment pads on both banks so the bridge blends into the road
 		for (const [ex, ey] of [bridge.from, bridge.to] as const) {
@@ -643,7 +647,7 @@ export async function createTerrain(
 			groundSurface.ellipse(
 				ex,
 				ey + 2,
-				22,
+				24,
 				bridge.deckHalf * 0.9,
 				0,
 				0,
@@ -654,8 +658,8 @@ export async function createTerrain(
 		}
 		// Cast soft water shadow under bridge + draw back handrail & plank deck onto groundSurface
 		groundSurface.save();
-		groundSurface.translate(midX, midY);
-		groundSurface.rotate(angle);
+		groundSurface.translate(Math.round(midX), Math.round(midY));
+		if (!level) groundSurface.rotate(angle);
 		groundSurface.fillStyle = "rgba(18, 28, 56, 0.28)";
 		groundSurface.fillRect(-dw / 2 + 12, -dh * 0.1, dw - 24, dh * 0.58);
 		groundSurface.imageSmoothingEnabled = false;
@@ -665,8 +669,8 @@ export async function createTerrain(
 			sy,
 			sw,
 			splitSrcY,
-			-dw / 2,
-			-dh / 2,
+			Math.round(-dw / 2),
+			Math.round(-dh / 2),
 			dw,
 			splitDstY,
 		);
@@ -687,30 +691,53 @@ export async function createTerrain(
 		}
 
 		// Render front shaded handrail into an independent Y-sorted foreground Thing!
-		const pad = Math.ceil(Math.hypot(dw, dh) / 2) + 8;
-		const minX = Math.max(0, Math.floor(midX - pad));
-		const maxX = Math.min(width - 1, Math.ceil(midX + pad));
-		const minY = Math.max(0, Math.floor(midY - pad));
-		const maxY = Math.min(height - 1, Math.ceil(midY + pad));
+		const pad = level ? 2 : Math.ceil(Math.hypot(dw, dh) / 2) + 8;
+		const minX = Math.max(0, Math.floor(level ? midX - dw / 2 : midX - pad));
+		const maxX = Math.min(
+			width - 1,
+			Math.ceil(level ? midX + dw / 2 : midX + pad),
+		);
+		const minY = Math.max(
+			0,
+			Math.floor(level ? midY - dh / 2 + splitDstY : midY - pad),
+		);
+		const maxY = Math.min(
+			height - 1,
+			Math.ceil(level ? midY + dh / 2 : midY + pad),
+		);
 		const fw = maxX - minX + 1;
 		const fh = maxY - minY + 1;
 		const frontFoot = (Math.max(ay, by) + bridge.deckHalf + 8) * 2;
 		pushThing(`bridgeRail_${bi}`, minX, minY, fw, fh, frontFoot, (ctx) => {
 			ctx.save();
-			ctx.translate(midX - minX, midY - minY);
-			ctx.rotate(angle);
 			ctx.imageSmoothingEnabled = false;
-			ctx.drawImage(
-				art.atlas,
-				sx,
-				sy + splitSrcY,
-				sw,
-				sh - splitSrcY,
-				-dw / 2,
-				-dh / 2 + splitDstY,
-				dw,
-				dh - splitDstY,
-			);
+			if (level) {
+				ctx.drawImage(
+					art.atlas,
+					sx,
+					sy + splitSrcY,
+					sw,
+					sh - splitSrcY,
+					Math.round(midX - dw / 2 - minX),
+					Math.round(midY - dh / 2 + splitDstY - minY),
+					dw,
+					dh - splitDstY,
+				);
+			} else {
+				ctx.translate(midX - minX, midY - minY);
+				ctx.rotate(angle);
+				ctx.drawImage(
+					art.atlas,
+					sx,
+					sy + splitSrcY,
+					sw,
+					sh - splitSrcY,
+					-dw / 2,
+					-dh / 2 + splitDstY,
+					dw,
+					dh - splitDstY,
+				);
+			}
 			ctx.restore();
 		});
 	}
@@ -908,7 +935,7 @@ export async function createTerrain(
 			}
 		}
 
-		// 2. Soft horizontal pixel ocean wave glints
+		// 2. Soft horizontal pixel ocean wave glints modulated by the passing coastal wind gust
 		target.fillStyle =
 			night > 0.5
 				? "rgba(164, 202, 248, 0.28)"
@@ -919,15 +946,52 @@ export async function createTerrain(
 			const slide = depth.shift(y * 2, camera);
 			for (let x = Math.floor(left / 68) * 68; x < right; x += 68) {
 				const h = hash2(x, y);
+				const breeze = windAt(x, time, width);
 				const px = Math.round(
-					x + h * 42 + Math.sin(time * 1.3 + y * 0.05 + h * 6) * 8,
+					x +
+						h * 42 +
+						Math.sin(time * 1.3 + y * 0.05 + h * 6) * (6 + breeze * 4),
 				);
 				if (px < 4 || px >= width - 16 || material[y * width + px] !== WATER)
 					continue;
-				const shimmer = Math.sin(time * 2.0 + h * 18);
+				const shimmer = Math.sin(time * 2.0 + h * 18) + (breeze - 0.35) * 0.45;
 				if (shimmer < 0.25) continue;
-				const len = Math.round(6 + shimmer * 12);
+				const len = Math.round((6 + shimmer * 12) / 2) * 2;
 				target.fillRect(px + slide, y, len, 2);
+			}
+		}
+
+		// 2b. Warm Bruhs fruit-ramp emissive water reflections below lit coastal windows, dock & firepit at dusk/night
+		const emissive = Math.max(night, sunset * 0.45);
+		if (emissive > 0.08) {
+			const lamps: readonly (readonly [number, number, number])[] = [
+				...layout.windows.map(([wx, wy]) => [wx / 2, wy / 2, 1] as const),
+				[layout.fire.at[0] / 2, layout.fire.at[1] / 2, 1.5] as const,
+			];
+			for (const [lx, ly, power] of lamps) {
+				if (lx < left - 60 || lx > right + 60) continue;
+				const baseStart = Math.max(startRow, Math.round(ly + 36));
+				const baseEnd = Math.min(bottom, Math.round(ly + 210));
+				if (baseEnd <= baseStart) continue;
+				for (let y = Math.ceil(baseStart / 6) * 6; y < baseEnd; y += 6) {
+					const prog = (y - baseStart) / Math.max(1, baseEnd - baseStart);
+					const wave = Math.sin(time * 2.8 + y * 0.22 + lx * 0.05);
+					const wx = Math.round(lx + wave * (5 + prog * 7));
+					if (wx < 4 || wx >= width - 12 || material[y * width + wx] !== WATER)
+						continue;
+					const slide = depth.shift(y * 2, camera);
+					const len = Math.max(
+						4,
+						Math.round(((1 - prog * 0.65) * 14 * power) / 2) * 2,
+					);
+					const a = (1 - prog * 0.72) * emissive * (0.28 + 0.12 * wave);
+					// Bruhs durian-300 core & persimmon-400 outer water shimmer
+					target.fillStyle =
+						prog < 0.42
+							? `rgba(252, 242, 187, ${a.toFixed(2)})`
+							: `rgba(230, 151, 77, ${(a * 0.85).toFixed(2)})`;
+					target.fillRect(wx + slide - (len >> 1), y, len, 2);
+				}
 			}
 		}
 

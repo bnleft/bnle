@@ -85,14 +85,14 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 	const farSpecs: readonly (readonly [number, number, number, boolean])[] =
 		wideScene
 			? [
-					[0, 120, 0.92, false],
-					[1, 1020, 0.92, false],
-					[2, 1860, 0.85, false],
-					[1, 2440, 0.82, true],
+					[0, 180, 1, false],
+					[1, 1320, 1, false],
+					[2, 2380, 1, false],
+					[1, 3140, 1, true],
 				]
 			: [
-					[0, 26, 0.72, false],
-					[2, 540, 0.68, false],
+					[0, 24, 1, false],
+					[2, 460, 1, false],
 				];
 
 	let lastTintKey = "";
@@ -168,17 +168,16 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		beat: rng() * 6,
 	}));
 
-	// Distant low cumulus cloud banks resting softly along the sea horizon (drawn behind the sun)
-	const farCloudCount = wideScene ? 7 : 3;
+	// Distant low cumulus cloud banks resting softly along the sea horizon (exact 1:1 shared pixel grid)
+	const farCloudCount = wideScene ? 8 : 3;
 	const farClouds: Cloud[] = Array.from({ length: farCloudCount }, (_, i) => {
 		const kind = i % 2 === 0 ? 3 : 0; // cloud_d / cloud_a
-		const scale = wideScene ? 1.15 + (i % 3) * 0.18 : 0.78 + (i % 2) * 0.16;
-		const w = Math.round(rawClouds[kind].w * scale);
-		const h = Math.round(rawClouds[kind].h * scale);
+		const w = rawClouds[kind].w;
+		const h = rawClouds[kind].h;
 		return {
 			kind,
 			x: ((i + 0.35) / farCloudCount) * width + (rng() - 0.5) * 90,
-			y: horizon - h * 0.88 + (i % 2) * 8,
+			y: horizon - h * 0.86 + (i % 2) * 8,
 			w,
 			h,
 			speed: 1.2 + (i % 2) * 0.4,
@@ -187,19 +186,18 @@ export function createSky(scene: Scene, art: Art, omitSun = false) {
 		};
 	});
 
-	// Drifting mid-sky painted cumulus clouds (interactive: tap to rain, 3x to rain bruhs!)
-	const cloudCount = wideScene ? 11 : 5;
+	// Drifting mid-sky painted cumulus clouds (exact 1:1 shared pixel grid; tap to rain, 3x to rain bruhs!)
+	const cloudCount = wideScene ? 12 : 5;
 	const clouds: Cloud[] = Array.from({ length: cloudCount }, (_, i) => {
 		const kind = i % 4;
-		const scale = wideScene ? 0.72 + rng() * 0.44 : 0.58 + rng() * 0.32;
-		const w = Math.round(rawClouds[kind].w * scale);
-		const h = Math.round(rawClouds[kind].h * scale);
+		const w = rawClouds[kind].w;
+		const h = rawClouds[kind].h;
 		return {
 			kind,
 			x:
 				(((i + 0.4) / cloudCount) * width + (rng() - 0.5) * 140 + width) %
 				width,
-			y: horizon * (0.12 + rng() * 0.52),
+			y: horizon * (0.1 + rng() * 0.52),
 			w,
 			h,
 			speed: 2.8 + (i % 3) * 1.1,

@@ -521,8 +521,15 @@ export function createResidents(scene: Scene) {
 			saved.forEach((state, i) => {
 				const bruh = bruhs[i];
 				if (!bruh) return;
-				bruh.x = Number.isFinite(state.x) ? state.x : bruh.x;
-				bruh.y = Number.isFinite(state.y) ? state.y : bruh.y;
+				const stationary =
+					bruh.role === "napper" ||
+					bruh.role === "reader" ||
+					bruh.role === "lounger" ||
+					bruh.role === "camper";
+				if (!stationary) {
+					bruh.x = Number.isFinite(state.x) ? state.x : bruh.x;
+					bruh.y = Number.isFinite(state.y) ? state.y : bruh.y;
+				}
 				bruh.angle = Number.isFinite(state.angle) ? state.angle : bruh.angle;
 				bruh.progress = Number.isFinite(state.progress)
 					? Math.max(0, Math.min(1, state.progress))

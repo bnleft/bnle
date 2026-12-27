@@ -41,11 +41,16 @@ function takeResidents(kind: Kind) {
 		sessionStorage.removeItem(RESIDENTS_KEY);
 		const saved = JSON.parse(raw) as {
 			kind?: string;
+			width?: number;
+			height?: number;
 			at?: number;
 			bruhs?: ResidentState[];
 		};
+		const layout = layouts[kind];
 		if (
 			saved.kind !== kind ||
+			saved.width !== layout.width ||
+			saved.height !== layout.height ||
 			typeof saved.at !== "number" ||
 			!Array.isArray(saved.bruhs)
 		)
@@ -254,10 +259,14 @@ export function startView(root: HTMLElement) {
 		saveView();
 		if (!world) return;
 		try {
+			const kind: Kind = tall.matches ? "tall" : "wide";
+			const layout = layouts[kind];
 			sessionStorage.setItem(
 				RESIDENTS_KEY,
 				JSON.stringify({
-					kind: tall.matches ? "tall" : "wide",
+					kind,
+					width: layout.width,
+					height: layout.height,
 					at: Date.now(),
 					bruhs: world.saveResidents(),
 				}),

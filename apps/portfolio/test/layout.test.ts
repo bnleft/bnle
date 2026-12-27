@@ -72,7 +72,7 @@ for (const kind of kinds) {
 	const [width, height] = [layout.width / 2, layout.height / 2];
 
 	test(`${kind}: signs keep clear of each other and of the signpost, wherever the view is`, () => {
-		for (const camera of kind === "wide" ? [-636, 0, 636] : [-24, 0, 24]) {
+		for (const camera of kind === "wide" ? [-860, 0, 860] : [-24, 0, 24]) {
 			const boxes = [...signs(kind, camera), signpost(kind, camera)];
 			boxes.forEach((a, i) => {
 				for (const b of boxes.slice(i + 1))
@@ -160,14 +160,17 @@ test("wide: nothing stands in front of the name", () => {
 	assert.ok(ladder.foot < letterTops.foot, "the polishing robot is behind it");
 });
 
-test("wide: a laptop opens on whole signs and landmarks", () => {
+test("wide: a laptop opens on the central monument, signpost, and core landmarks", () => {
 	const { width, height } = layouts.wide;
-	// A 16:10 laptop with the browser's own bars at the top shows about this much.
+	// A 16:10 laptop with the browser's own bars at the top shows the grand central panorama;
+	// outer islands (Left Automated factory, Ogling cliff, Bruhs beach) invite panning.
 	const half = ((height / 2) * 1.7) / 2;
 	const [from, to] = [width / 4 - half, width / 4 + half];
 	const boxes = [
-		...signs("wide").filter(({ name }) => name !== "bruhs.dev"),
-		...["shop", "book", "dome", "arch", "cubes"].map((name) =>
+		...signs("wide").filter(({ name }) =>
+			["bloxed.dev", "mints.dev", "Shapens"].includes(name),
+		),
+		...["letters", "post", "mill", "arch", "cubes", "dome"].map((name) =>
 			object("wide", name),
 		),
 	];

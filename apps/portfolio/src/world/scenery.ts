@@ -6,7 +6,14 @@ import { drawWord, wordWidth } from "./letters";
 import { studioLogo } from "./logo";
 import { along, drawBruh, drawShadow } from "./residents";
 import type { Robots } from "./robots";
-import { type Scene, pick, random, seeded, thereAndBack } from "./scene";
+import {
+	type Scene,
+	pick,
+	random,
+	seeded,
+	thereAndBack,
+	windAt,
+} from "./scene";
 
 const FIRE = [
 	"",
@@ -19,7 +26,8 @@ const FIRE = [
 	"#fff6d0",
 ];
 const ARCADE = ["#ec5a4e", "#fada5e", "#5ad1c5", "#c8f23c", "#fff1d6"];
-const WARM = "#ffc65c";
+const WARM = "#fcf2bb";
+const WARM_SPILL = "#e6974d";
 
 export type Sign = {
 	id: ProjectId;
@@ -754,6 +762,17 @@ export function createScenery(
 	const chimneyFeet = layout.chimneys.map(([x, y]) =>
 		terrain.footAt(x / 2, y / 2),
 	);
+	const moteRandom = seeded(wideScene ? 707 : 808);
+	const motes = Array.from({ length: wideScene ? 22 : 14 }, () => {
+		const index =
+			terrain.grass[Math.floor(moteRandom() * terrain.grass.length)] ?? 0;
+		return {
+			x: index % scene.width,
+			y: Math.floor(index / scene.width) - moteRandom() * 34,
+			phase: moteRandom() * 6.28,
+			speed: 10 + moteRandom() * 14,
+		};
+	});
 	function smoke(seconds: number) {
 		if (chance(lit("left") ? 14 : 7, seconds)) {
 			const i = Math.floor(Math.random() * layout.chimneys.length);
@@ -767,8 +786,11 @@ export function createScenery(
 		for (let i = puffs.length - 1; i >= 0; i--) {
 			const puff = puffs[i];
 			puff.age += seconds;
-			puff.y -= seconds * 14;
-			puff.x += seconds * (6 + Math.sin(scene.time + puff.y * 0.05) * 6);
+			const gust = windAt(puff.x, scene.time, scene.width);
+			puff.y -= seconds * (13 - gust * 2.5);
+			puff.x +=
+				seconds *
+				(5 + gust * 18 + Math.sin(scene.time * 1.4 + puff.y * 0.05) * 4);
 			if (puff.age > 3.4) {
 				puffs.splice(i, 1);
 				continue;
@@ -777,6 +799,26 @@ export function createScenery(
 			brush.faded(0.42 * (1 - puff.age / 3.4), () =>
 				brush.ellipse(puff.x, puff.y, radius, radius, "#e9dcec"),
 			);
+		}
+		// Sunlit meadow pollen motes drifting eastward along the same shared wind gust front
+		const { day, sunset } = scene.sky.mix;
+		const visibleMotes = day * 0.55 + sunset * 0.65;
+		if (visibleMotes > 0.08) {
+			const moteColor = sunset > 0.4 ? "#fcf2bb" : "#fefad9";
+			for (const mote of motes) {
+				const gust = windAt(mote.x, scene.time, scene.width);
+				mote.x =
+					(mote.x + seconds * mote.speed * (0.55 + gust * 1.6)) % scene.width;
+				const my = mote.y + Math.sin(scene.time * 1.6 + mote.phase) * 7;
+				if (my < scene.top || my > scene.bottom) continue;
+				const mx = mote.x + depth.shift(my * 2, scene.camera);
+				if (mx < scene.left || mx > scene.right) continue;
+				brush.faded(
+					visibleMotes *
+						(0.45 + 0.45 * Math.sin(scene.time * 2.2 + mote.phase)),
+					() => brush.rect(mx, my, 2, 2, moteColor),
+				);
+			}
 		}
 	}
 
@@ -1113,34 +1155,18 @@ export function createScenery(
 		}
 		const flicker = (x: number) => 1 + Math.sin(time * 6 + x) * 0.14;
 		layout.windows.forEach(([x, y], i) => {
-			for (const [radius, strength] of [
-				[13, 0.1],
-				[8, 0.16],
-				[4, 0.4],
-			])
-				glow(
-					x / 2 + depth.shift(windowFeet[i], camera),
-					y / 2,
-					radius,
-					radius * 0.9,
-					strength * flicker(x),
-					WARM,
-				);
+			const sx = x / 2 + depth.shift(windowFeet[i], camera);
+			// Outer persimmon-400 spill + warm durian-300 core + ground bounce pool below each lit window
+			glow(sx, y / 2, 14, 12, 0.11 * flicker(x), WARM_SPILL);
+			glow(sx, y / 2, 8, 7, 0.18 * flicker(x), WARM);
+			glow(sx, y / 2, 4, 3.6, 0.42 * flicker(x), WARM);
+			glow(sx, y / 2 + 24, 15, 5, 0.09 * flicker(x), WARM_SPILL);
 		});
 		const [fireX, fireY] = layout.fire.at;
-		for (const [radius, strength] of [
-			[34, 0.1],
-			[22, 0.14],
-			[11, 0.2],
-		])
-			glow(
-				fireX / 2 + depth.shift(fireY, camera),
-				fireY / 2 - 5,
-				radius,
-				radius * 0.9,
-				strength * flicker(fireX),
-				WARM,
-			);
+		const fsx = fireX / 2 + depth.shift(fireY, camera);
+		glow(fsx, fireY / 2 - 4, 38, 28, 0.11 * flicker(fireX), WARM_SPILL);
+		glow(fsx, fireY / 2 - 5, 22, 18, 0.16 * flicker(fireX), WARM);
+		glow(fsx, fireY / 2 - 5, 11, 10, 0.24 * flicker(fireX), WARM);
 		for (const { x, y, big } of robots.redLights)
 			for (const [radius, strength] of big
 				? [

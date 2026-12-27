@@ -1,8 +1,16 @@
-/* The world has its own colours and its own pixel font: it is a picture, not part of the interface. */
+/* The world has its own colours and Bruhs pixel fonts: it is a picture, not part of the interface. */
 
 @font-face {
-	font-family: "Jersey 15";
-	src: url("../assets/fonts/jersey-15.woff2") format("woff2");
+	font-family: "Pixelify Sans";
+	src: url("../assets/fonts/PixelifySans-Bold.ttf") format("truetype");
+	font-weight: 400 700;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Silkscreen";
+	src: url("../assets/fonts/Silkscreen-Regular.ttf") format("truetype");
+	font-weight: 400;
 	font-display: swap;
 }
 
@@ -21,15 +29,18 @@ html[data-light="night"] body:has(.world) {
 
 /* Without this the page would fetch the theme's text font and never show it. */
 body:has(.world) {
-	font-family: "Jersey 15", ui-monospace, monospace;
+	font-family: "Pixelify Sans", ui-monospace, monospace;
 }
 
 .world {
-	--ink: #1b1d33;
-	--paper: #fff1d6;
-	--rim: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0
-		var(--ink);
-	line-height: 1.5;
+	--ink: #0a0a0a;
+	--paper: #fefad9;
+	--paper-light: #ffffff;
+	--paper-dark: #efd57f;
+	--btn-bg: #fcf2bb;
+	--btn-light: #fefad9;
+	--btn-dark: #da7825;
+	line-height: 1.45;
 	color: var(--ink);
 	user-select: none;
 	-webkit-user-select: none;
@@ -49,8 +60,8 @@ body:has(.world) {
 	position: relative;
 	overflow: hidden;
 	container-type: inline-size;
-	width: max(100%, calc(max(100svh, 640px) * 1984 / 756));
-	aspect-ratio: 1984 / 756;
+	width: max(100%, calc(max(100svh, 640px) * 3840 / 1280));
+	aspect-ratio: 3840 / 1280;
 	touch-action: manipulation;
 }
 .world .stage {
@@ -117,7 +128,7 @@ body:has(.world) {
 	}
 }
 .world .orb-glow {
-	fill: #fff3b0;
+	fill: #fcf2bb;
 }
 .world .orb-glow-outer {
 	opacity: 0.08;
@@ -132,16 +143,16 @@ body:has(.world) {
 	fill: url(#orb-sun-grad);
 }
 .world .orb-sun-0 {
-	stop-color: #fff8cc;
+	stop-color: #fefad9;
 }
 .world .orb-sun-1 {
 	stop-color: #fada5e;
 }
 .world .orb-sun-2 {
-	stop-color: #e8ae36;
+	stop-color: #e6974d;
 }
 .world .orb-sun-3 {
-	stop-color: #d48c28;
+	stop-color: #da7825;
 }
 .world .orb-moon-0 {
 	stop-color: #f8faff;
@@ -160,7 +171,7 @@ body:has(.world) {
 	fill: #ec6055;
 }
 html[data-light="sunset"] .world .orb-glow {
-	fill: #ffbf5a;
+	fill: #e6974d;
 }
 html[data-light="sunset"] .world .orb-glow-outer,
 html[data-orb="moon"] .world .orb-glow-outer {
@@ -209,7 +220,6 @@ html[data-orb="moon"] .world .orb-mouth {
 .world :focus-visible {
 	outline: 3px solid #fff;
 	outline-offset: 3px;
-	box-shadow: 0 0 0 3px var(--ink);
 }
 .world .sun {
 	position: absolute;
@@ -229,27 +239,32 @@ html[data-orb="moon"] .world .orb-mouth {
 	width: var(--wide-w);
 	height: var(--wide-h);
 	translate: -50% 0;
-	font-size: max(15px, 0.9cqw);
+	font-size: max(14px, 0.72cqw);
 }
 .world .sign::after {
 	content: "";
 	position: absolute;
 	inset: -8px;
 }
+/* Bruhs 2px beveled pixel-art frame: square corners, light/dark bevel, ink box-shadow keeping outline free for focus. */
 .world .caption {
 	position: absolute;
 	left: 50%;
-	bottom: calc(100% + 0.5em);
+	bottom: calc(100% + 0.55em);
 	z-index: 1;
 	width: max-content;
 	translate: -50% 0;
-	padding: 0.14em 0.55em 0.22em;
-	background: #fff9ec;
+	padding: 0.22em 0.6em 0.26em;
+	background: var(--paper);
 	color: var(--ink);
-	line-height: 1.2;
-	box-shadow: var(--rim);
+	font-weight: 700;
+	line-height: 1.25;
+	border: 2px solid;
+	border-color: var(--paper-light) var(--paper-dark) var(--paper-dark)
+		var(--paper-light);
+	box-shadow: 0 0 0 2px var(--ink);
 	opacity: 0;
-	transform: translateY(5px);
+	transform: translateY(4px);
 	pointer-events: none;
 	transition: opacity 0.16s, transform 0.16s steps(3);
 }
@@ -263,7 +278,7 @@ html[data-orb="moon"] .world .orb-mouth {
 	left: var(--wide-x);
 	top: var(--wide-y);
 	width: var(--wide-w);
-	height: 3.7%;
+	height: 4.2%;
 	translate: -50% -50%;
 	rotate: var(--wide-tilt);
 }
@@ -283,12 +298,17 @@ html[data-orb="moon"] .world .orb-mouth {
 	position: absolute;
 	z-index: 2;
 	translate: -50% -100%;
-	padding: 0.15em 0.55em 0.25em;
-	background: #fff;
-	font-size: max(14px, 1.1cqw);
+	padding: 0.2em 0.6em 0.24em;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: max(14px, 0.85cqw);
+	font-weight: 700;
 	line-height: 1.2;
 	white-space: nowrap;
-	box-shadow: var(--rim);
+	border: 2px solid;
+	border-color: var(--paper-light) var(--paper-dark) var(--paper-dark)
+		var(--paper-light);
+	box-shadow: 0 0 0 2px var(--ink);
 	opacity: 0;
 	pointer-events: none;
 }
@@ -296,6 +316,9 @@ html[data-orb="moon"] .world .orb-mouth {
 	animation: world-say 1.7s steps(12) both;
 }
 .world .say.clock {
+	font-family: "Silkscreen", ui-monospace, monospace;
+	font-weight: 400;
+	font-size: max(12px, 0.72cqw);
 	animation: none;
 	opacity: 1;
 }
@@ -314,25 +337,32 @@ html[data-orb="moon"] .world .orb-mouth {
 	}
 }
 
-/* ---- looking left and right, and stopping the world */
+/* ---- looking left and right (Bruhs beveled pixel-button pattern) */
 
 .world .control {
 	position: fixed;
 	z-index: 3;
 	display: grid;
 	place-items: center;
-	background: var(--paper);
-	color: #2a2440;
+	background: var(--btn-bg);
+	color: var(--ink);
 	cursor: pointer;
-	box-shadow: 0 -3px 0 #2a2440, 0 3px 0 #2a2440, -3px 0 0 #2a2440, 3px 0 0
-		#2a2440;
-	transition: opacity 0.2s, background-color 0.16s;
+	border: 2px solid;
+	border-color: var(--btn-light) var(--btn-dark) var(--btn-dark)
+		var(--btn-light);
+	box-shadow: 0 0 0 2px var(--ink);
+	transition: opacity 0.2s, background-color 0.12s;
+}
+.world .control:active {
+	border-color: var(--btn-dark) var(--btn-light) var(--btn-light)
+		var(--btn-dark);
+	transform: translateY(2px);
 }
 .world .control[hidden] {
 	display: none;
 }
 .world .look {
-	bottom: 18px;
+	bottom: 20px;
 	width: 52px;
 	height: 48px;
 }
@@ -421,7 +451,7 @@ html[data-light="night"] .world .orb {
 	}
 	.world .scene {
 		width: 100%;
-		aspect-ratio: 756 / 2388;
+		aspect-ratio: 768 / 3240;
 	}
 	.world .scene::after {
 		content: "";
@@ -497,11 +527,14 @@ html[data-light="night"] .world .orb {
 		left: var(--tall-x);
 		top: var(--tall-y);
 		width: var(--tall-w);
-		height: 2.05%;
+		height: 1.65%;
 		rotate: var(--tall-tilt);
 	}
 	.world .say {
-		font-size: max(15px, 3.6cqw);
+		font-size: max(14px, 3.4cqw);
+	}
+	.world .say.clock {
+		font-size: max(12px, 2.8cqw);
 	}
 	.world .look {
 		display: none;

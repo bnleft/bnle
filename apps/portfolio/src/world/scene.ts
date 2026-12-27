@@ -68,3 +68,15 @@ export const thereAndBack = (time: number) => {
 	const part = time % 2;
 	return { at: part < 1 ? part : 2 - part, going: part < 1 };
 };
+
+/**
+ * Shared coastal wind field (Bruhs pixel-art Wind rule): a gentle steady breeze plus a
+ * coordinated gust front that sweeps west-to-east across foliage, smoke, water, and pollen.
+ */
+export function windAt(x: number, time: number, width: number) {
+	const cycle = 7.4;
+	const front = (((time % cycle) / cycle) * 1.45 - 0.22) * width;
+	const dist = (x - front) / Math.max(220, width * 0.14);
+	const gust = Math.exp(-dist * dist);
+	return 0.28 + 0.16 * Math.sin(time * 0.85 + x * 0.004) + gust * 0.85;
+}

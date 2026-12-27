@@ -17,7 +17,7 @@ const site = process.argv[2] ?? "http://localhost:4321";
 const chrome =
 	process.env.CHROME ??
 	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const limit = 320_000;
+const limit = 380_000;
 
 async function capture(query, attempt = 0) {
 	const profile = await mkdtemp(join(tmpdir(), "stills-"));
@@ -65,7 +65,7 @@ async function drawOg() {
 	// Capture the live sunlit desktop world (with Bruh sun + residents) and center-crop to exact 1200x630 OG ratio.
 	const png = await capture("wide&still=day&og=1");
 	const image = await sharp(png)
-		.extract({ left: 408, top: 0, width: 2160, height: 1134 })
+		.extract({ left: 520, top: 0, width: 2438, height: 1280 })
 		.resize(1200, 630, { kernel: "lanczos3" })
 		.png({ compressionLevel: 9, palette: true, quality: 92 })
 		.toBuffer();

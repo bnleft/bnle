@@ -41,7 +41,7 @@ export type Prop = {
 	/** Ground-contact center X and foot Y in picture pixels. */
 	x: number;
 	y: number;
-	/** Optional scale multiplier (defaults to 1). */
+	/** Optional scale multiplier (defaults to 1 — keep 1 for unified 2x2 shared pixel grid!). */
 	scale?: number;
 	/** Optional horizontal slice of the sprite (used to split BRYANT / LE on phone). */
 	crop?: readonly [sx: number, sw: number];
@@ -64,347 +64,292 @@ export type WorldMap = {
 };
 
 /**
- * Wide desktop panoramic archipelago (2976 x 1134 picture pixels, horizon at 567).
- * Built declaratively from modular islands, bridges, roads, and atlas sprites.
+ * Wide desktop panoramic archipelago (3840 x 1280 picture pixels, horizon at 600).
+ * Every architecture & nature sprite stands at exact 1:1 on the shared 2x2 pixel grid
+ * across spacious, multi-tiered coastal headlands with strictly horizontal bridges.
  */
 export const wideMap: WorldMap = {
-	width: 2976,
-	height: 1134,
-	horizon: 567,
+	width: 3840,
+	height: 1280,
+	horizon: 600,
 	islands: [
-		// 1. Left Automated & Bloxed tech island (west)
+		// 1. Left Automated & Bloxed tech island (west-north)
 		{
 			style: "meadow",
-			cliff: 78,
+			cliff: 96,
 			blobs: [
-				[295, 705, 190, 82],
-				[520, 712, 235, 86],
-				[765, 706, 225, 84],
-				[985, 708, 138, 72],
+				[280, 815, 210, 96],
+				[580, 825, 290, 102],
+				[900, 818, 290, 102],
+				[1215, 815, 200, 88],
 			],
 			hills: [
-				[740, 678, 190, 48],
-				[990, 686, 95, 38],
+				[860, 785, 240, 56],
+				[1220, 792, 130, 44],
 			],
 		},
 		// 2. Southwest village & Macroni headland
 		{
 			style: "meadow",
-			cliff: 72,
+			cliff: 90,
 			blobs: [
-				[150, 1020, 225, 135],
-				[430, 1030, 260, 132],
-				[695, 985, 225, 118],
-				[865, 985, 165, 108],
-				[960, 1085, 145, 76],
+				[160, 1140, 260, 150],
+				[490, 1152, 310, 146],
+				[830, 1106, 275, 132],
+				[1085, 1110, 225, 122],
+				[1195, 1196, 175, 86],
 			],
 			hills: [
-				[660, 930, 165, 58],
-				[360, 980, 175, 62],
+				[820, 1040, 210, 68],
+				[440, 1098, 210, 70],
 			],
 		},
-		// 3. Central BRYANT LE monument, Mints hill & Crossroads island
+		// 3. Central BRYANT LE monument, Mints hill, Signpost & Village island
 		{
 			style: "meadow",
-			cliff: 70,
+			cliff: 88,
 			blobs: [
-				[1488, 725, 345, 72],
-				[1295, 835, 215, 96],
-				[1140, 935, 125, 75],
-				[1505, 885, 255, 118],
-				[1370, 1035, 210, 116],
-				[1635, 1045, 225, 118],
-				[1800, 995, 130, 92],
+				[1920, 780, 445, 86],
+				[1640, 922, 265, 118],
+				[1455, 1048, 170, 92],
+				[1930, 986, 330, 142],
+				[1745, 1158, 285, 132],
+				[2130, 1168, 300, 134],
+				[2345, 1118, 175, 106],
 			],
 			hills: [
-				[1488, 712, 290, 44],
-				[1265, 845, 135, 52],
+				[1920, 766, 370, 54],
+				[1585, 932, 170, 62],
 			],
 		},
-		// 4. Shapens science dome island (east-center) — stepped peninsula with a sheltered harbor cove on the south
+		// 4. Shapens science dome island (east-center) — stepped headland overlooking a harbor cove
 		{
 			style: "meadow",
-			cliff: 72,
+			cliff: 92,
 			blobs: [
-				[1945, 815, 170, 76],
-				[2095, 828, 155, 78],
-				[2070, 882, 130, 50],
+				[2565, 922, 215, 92],
+				[2755, 940, 200, 94],
+				[2720, 1004, 175, 62],
 			],
-			hills: [[2015, 788, 150, 50]],
+			hills: [[2660, 892, 195, 62]],
 		},
-		// 4b. Tiny sheltered sandy cove landing right behind the Shapens wooden harbor pier
+		// 4b. Sheltered sandy harbor cove directly behind the Shapens pier
 		{
 			style: "beach",
 			cliff: 0,
-			blobs: [[1976, 956, 54, 22]],
+			blobs: [[2618, 1086, 68, 26]],
 		},
 		// 5. Ogling giant-book cliff headland (far east-north)
 		{
 			style: "meadow",
-			cliff: 82,
+			cliff: 100,
 			blobs: [
-				[2325, 650, 165, 54],
-				[2480, 652, 120, 48],
+				[3110, 742, 215, 68],
+				[3300, 748, 150, 58],
 			],
-			hills: [[2330, 636, 120, 32]],
+			hills: [[3110, 724, 155, 42]],
 		},
 		// 6. Bruhs tropical beach island (far east-south)
 		{
 			style: "beach",
 			cliff: 0,
 			blobs: [
-				[2745, 845, 215, 96],
-				[2850, 925, 200, 115],
-				[2680, 960, 195, 92],
-				[2890, 1045, 165, 95],
+				[3520, 965, 255, 112],
+				[3675, 1055, 255, 132],
+				[3460, 1095, 235, 106],
+				[3735, 1175, 210, 108],
 			],
-			hills: [[2795, 815, 150, 45]],
+			hills: [[3605, 932, 190, 56]],
 		},
 	],
 	roads: [
-		// West factory plaza path
+		// West factory plaza road
 		[
-			[290, 742, 18],
-			[455, 744, 20],
-			[650, 738, 22],
-			[845, 732, 20],
-			[970, 728, 16],
+			[280, 854, 22],
+			[520, 858, 24],
+			[840, 856, 26],
+			[1080, 844, 24],
+			[1220, 836, 20],
 		],
-		// Southwest village road leading onto the wooden bridge
+		// Southwest village road leading onto the horizontal wooden bridge
 		[
-			[170, 975, 20],
-			[380, 960, 22],
-			[560, 968, 22],
-			[740, 1020, 22],
-			[880, 1085, 24],
-			[1025, 1076, 22],
+			[190, 1095, 24],
+			[450, 1080, 26],
+			[680, 1092, 26],
+			[940, 1138, 26],
+			[1140, 1178, 28],
+			[1290, 1178, 26],
 		],
-		// Central crossroads road from wooden bridge past Mints, Signpost, and Village cottages
+		// Central crossroads road from the wooden bridge past Mints, Signpost & Village
 		[
-			[1235, 1022, 22],
-			[1360, 978, 22],
-			[1485, 995, 26],
-			[1485, 1088, 26],
-			[1635, 1068, 22],
-			[1755, 1055, 20],
+			[1575, 1178, 26],
+			[1735, 1130, 26],
+			[1920, 1142, 30],
+			[1920, 1228, 30],
+			[2125, 1200, 26],
+			[2280, 1188, 24],
 		],
-		// Path up past Mints toward BRYANT LE terrace
+		// Scenic path winding past Mints up to the BRYANT LE terrace
 		[
-			[1360, 978, 20],
-			[1365, 880, 18],
-			[1315, 792, 18],
-			[1488, 780, 20],
-			[1695, 780, 18],
+			[1735, 1130, 24],
+			[1735, 1005, 22],
+			[1680, 875, 22],
+			[1920, 858, 24],
+			[2200, 858, 22],
 		],
-		// Shapens dome terrace path
+		// Shapens dome terrace road
 		[
-			[1830, 880, 18],
-			[1935, 868, 20],
-			[2050, 862, 18],
+			[2420, 995, 22],
+			[2560, 984, 24],
+			[2710, 978, 22],
 		],
 	],
 	bridges: [
-		// Wooden bridge linking Southwest village and Central crossroads
+		// Strictly horizontal wooden bridge (angle = 0) linking Southwest & Central islands
 		{
 			kind: "wood",
-			from: [1028, 1068],
-			to: [1244, 1030],
-			deckHalf: 24,
+			from: [1280, 1178],
+			to: [1580, 1178],
+			deckHalf: 28,
 		},
 	],
 	props: [
-		// ---- Ogling cliff island
-		{ id: "book", sprite: "book", x: 2305, y: 636, landmark: "ogling" },
-		{ id: "bush_og", sprite: "bush", x: 2495, y: 652, scale: 0.85 },
-		{ id: "sea_og", sprite: "sea_rock_b", x: 2568, y: 744, scale: 0.88 },
+		// ---- Ogling cliff headland
+		{ id: "book", sprite: "book", x: 3110, y: 736, landmark: "ogling" },
+		{ id: "bush_og", sprite: "bush", x: 3330, y: 752 },
+		{ id: "sea_og", sprite: "sea_rock_b", x: 3420, y: 856 },
 
-		// ---- Left Automated & Bloxed island
-		{
-			id: "cap_1",
-			sprite: "cap",
-			x: 405,
-			y: 684,
-			scale: 0.86,
-			landmark: "left",
-		},
-		{
-			id: "cap_2",
-			sprite: "cap",
-			x: 465,
-			y: 684,
-			scale: 0.86,
-			landmark: "left",
-		},
-		{
-			id: "cap_3",
-			sprite: "cap",
-			x: 525,
-			y: 684,
-			scale: 0.86,
-			landmark: "left",
-		},
-		{ id: "arcade", sprite: "arcade", x: 268, y: 716, landmark: "left" },
-		{ id: "shop", sprite: "shop", x: 742, y: 718, landmark: "left" },
-		{
-			id: "cubes",
-			sprite: "cubes",
-			x: 1036,
-			y: 702,
-			scale: 0.9,
-			landmark: "bloxed",
-		},
-		{ id: "pad", sprite: "pad", x: 424, y: 760, landmark: "left" },
-		{ id: "crates_l", sprite: "crates", x: 562, y: 742, scale: 0.72 },
-		{ id: "bush_l1", sprite: "bush", x: 185, y: 734, scale: 0.78 },
-		{ id: "sea_l1", sprite: "sea_rock_a", x: 122, y: 842, scale: 0.85 },
+		// ---- Left Automated & Bloxed tech island
+		{ id: "cap_1", sprite: "cap", x: 408, y: 780, landmark: "left" },
+		{ id: "cap_2", sprite: "cap", x: 492, y: 780, landmark: "left" },
+		{ id: "cap_3", sprite: "cap", x: 576, y: 780, landmark: "left" },
+		{ id: "arcade", sprite: "arcade", x: 252, y: 816, landmark: "left" },
+		{ id: "shop", sprite: "shop", x: 852, y: 838, landmark: "left" },
+		{ id: "cubes", sprite: "cubes", x: 1238, y: 816, landmark: "bloxed" },
+		{ id: "pad", sprite: "pad", x: 406, y: 876, landmark: "left" },
+		{ id: "crates_l", sprite: "crates", x: 616, y: 856 },
+		{ id: "bush_l1", sprite: "bush", x: 146, y: 842 },
+		{ id: "sea_l1", sprite: "sea_rock_a", x: 108, y: 970 },
 
-		// ---- Central monument, Mints, Signpost & Village
-		{ id: "letters", sprite: "letters", x: 1488, y: 692 },
-		{ id: "wall_c1", sprite: "wall", x: 1272, y: 748, scale: 0.72 },
-		{ id: "wall_c2", sprite: "wall", x: 1692, y: 752, scale: 0.72 },
-		{ id: "flowers_c1", sprite: "flowers", x: 1384, y: 756, scale: 0.78 },
-		{ id: "flowers_c2", sprite: "flowers", x: 1598, y: 760, scale: 0.78 },
-		{ id: "tree_c1", sprite: "tree_pine", x: 1126, y: 896, scale: 0.78 },
-		{ id: "tree_c2", sprite: "tree_oak", x: 1715, y: 816, scale: 0.85 },
-		{ id: "mill", sprite: "mill", x: 1236, y: 908, landmark: "mints" },
-		{ id: "fence_m", sprite: "fence", x: 1146, y: 916, scale: 0.85 },
-		{ id: "house_b", sprite: "house_b", x: 1690, y: 924, scale: 0.88 },
-		{ id: "tree_c3", sprite: "tree_oak", x: 1795, y: 968, scale: 0.9 },
-		{ id: "house_a2", sprite: "house_a", x: 1732, y: 1038, scale: 0.92 },
-		{ id: "fence_c", sprite: "fence", x: 1626, y: 1044, scale: 0.85 },
-		{
-			id: "firepit_c",
-			sprite: "firepit",
-			x: 1812,
-			y: 1052,
-			scale: 0.78,
-			foot: 1036,
-		},
-		{ id: "post", sprite: "post", x: 1488, y: 1121, scale: 1.05 },
+		// ---- Central BRYANT LE monument, Mints, Signpost & Village
+		{ id: "letters", sprite: "letters", x: 1920, y: 740 },
+		{ id: "wall_c1", sprite: "wall", x: 1620, y: 816 },
+		{ id: "wall_c2", sprite: "wall", x: 2220, y: 818 },
+		{ id: "flowers_c1", sprite: "flowers", x: 1785, y: 826 },
+		{ id: "flowers_c2", sprite: "flowers", x: 2060, y: 828 },
+		{ id: "tree_c1", sprite: "tree_pine", x: 1384, y: 998 },
+		{ id: "tree_c2", sprite: "tree_oak", x: 2245, y: 912 },
+		{ id: "mill", sprite: "mill", x: 1524, y: 1006, landmark: "mints" },
+		{ id: "fence_m", sprite: "fence", x: 1412, y: 1024 },
+		{ id: "house_b", sprite: "house_b", x: 2204, y: 1028 },
+		{ id: "tree_c3", sprite: "tree_oak", x: 2376, y: 1084 },
+		{ id: "house_a2", sprite: "house_a", x: 2280, y: 1172 },
+		{ id: "fence_c", sprite: "fence", x: 2134, y: 1180 },
+		{ id: "firepit_c", sprite: "firepit", x: 2394, y: 1194, foot: 1178 },
+		{ id: "post", sprite: "post", x: 1920, y: 1252 },
 
 		// ---- Southwest village & Macroni arch
-		{ id: "fence_sw1", sprite: "fence", x: 715, y: 904, scale: 0.9 },
-		{
-			id: "arch",
-			sprite: "arch",
-			x: 924,
-			y: 974,
-			landmark: "macroni",
-		},
-		{ id: "tree_sw1", sprite: "tree_oak", x: 342, y: 974, scale: 0.96 },
-		{ id: "flowers_sw", sprite: "flowers", x: 590, y: 996, scale: 0.82 },
-		{ id: "house", sprite: "house_a", x: 472, y: 1044 },
-		{ id: "fence_sw2", sprite: "fence", x: 230, y: 1036, scale: 0.95 },
-		{ id: "tree_sw2", sprite: "tree_pine", x: 118, y: 1042, scale: 1.05 },
-		{ id: "bush_sw", sprite: "bush", x: 790, y: 1072, scale: 0.95 },
+		{ id: "fence_sw1", sprite: "fence", x: 830, y: 1010 },
+		{ id: "arch", sprite: "arch", x: 1094, y: 1088, landmark: "macroni" },
+		{ id: "tree_sw1", sprite: "tree_oak", x: 356, y: 1096 },
+		{ id: "flowers_sw", sprite: "flowers", x: 676, y: 1122 },
+		{ id: "house", sprite: "house_a", x: 520, y: 1174 },
+		{ id: "fence_sw2", sprite: "fence", x: 242, y: 1168 },
+		{ id: "tree_sw2", sprite: "tree_pine", x: 112, y: 1170 },
+		{ id: "bush_sw", sprite: "bush", x: 966, y: 1206 },
 
 		// ---- Shapens dome island & seaside harbor pier
-		{ id: "dome", sprite: "dome", x: 2012, y: 826, landmark: "shapens" },
-		{ id: "rock_s1", sprite: "rock", x: 1848, y: 842, scale: 0.78 },
-		{ id: "rock_s2", sprite: "rock", x: 2178, y: 855, scale: 0.72 },
-		{ id: "crates_s", sprite: "crates", x: 1916, y: 904, scale: 0.74 },
-		{ id: "sea_s1", sprite: "sea_rock_c", x: 2348, y: 948, scale: 0.85 },
-		{ id: "dock", sprite: "dock", x: 1978, y: 1004, scale: 0.98, foot: 990 },
-		{ id: "boat", sprite: "boat", x: 2144, y: 1024, scale: 0.92 },
+		{ id: "dome", sprite: "dome", x: 2660, y: 944, landmark: "shapens" },
+		{ id: "rock_s1", sprite: "rock", x: 2452, y: 964 },
+		{ id: "rock_s2", sprite: "rock", x: 2874, y: 978 },
+		{ id: "crates_s", sprite: "crates", x: 2534, y: 1036 },
+		{ id: "sea_s1", sprite: "sea_rock_c", x: 3090, y: 1074 },
+		{ id: "dock", sprite: "dock", x: 2618, y: 1138, foot: 1122 },
+		{ id: "boat", sprite: "boat", x: 2838, y: 1160 },
 
 		// ---- Bruhs tropical beach
-		{ id: "sea_b1", sprite: "sea_rock_a", x: 2528, y: 928, scale: 0.82 },
-		{
-			id: "palm_1",
-			sprite: "palm",
-			x: 2635,
-			y: 816,
-			scale: 0.92,
-			landmark: "bruhs",
-		},
-		{ id: "hut", sprite: "hut", x: 2806, y: 834, landmark: "bruhs" },
+		{ id: "sea_b1", sprite: "sea_rock_a", x: 3260, y: 1054 },
+		{ id: "palm_1", sprite: "palm", x: 3424, y: 936, landmark: "bruhs" },
+		{ id: "hut", sprite: "hut", x: 3622, y: 958, landmark: "bruhs" },
 		{
 			id: "palm_2",
 			sprite: "palm",
-			x: 2912,
-			y: 862,
-			scale: 0.98,
+			x: 3768,
+			y: 988,
 			flip: true,
 			landmark: "bruhs",
 		},
-		{
-			id: "beach",
-			sprite: "beach",
-			x: 2688,
-			y: 874,
-			scale: 0.92,
-			landmark: "bruhs",
-		},
-		{ id: "rock_b", sprite: "rock", x: 2882, y: 960, scale: 0.82 },
-		{ id: "bush_b", sprite: "bush", x: 2925, y: 1042, scale: 0.92 },
+		{ id: "beach", sprite: "beach", x: 3500, y: 1018, landmark: "bruhs" },
+		{ id: "rock_b", sprite: "rock", x: 3726, y: 1112 },
+		{ id: "bush_b", sprite: "bush", x: 3774, y: 1196 },
 	],
 };
 
 /**
- * Tall mobile vertical scrolling archipelago (756 x 2388 picture pixels, horizon at 514).
- * Uses the exact same shared atlas sprites and declarative terrain baker!
+ * Tall mobile vertical scrolling archipelago (768 x 3240 picture pixels, horizon at 560).
+ * Every building and prop uses the exact same 1:1 shared 2x2 pixel-grid sprites as desktop!
  */
 export const tallMap: WorldMap = {
-	width: 756,
-	height: 2388,
-	horizon: 514,
+	width: 768,
+	height: 3240,
+	horizon: 560,
 	islands: [
-		// 1. Top BRYANT LE monument, Ogling book & Signpost island
+		// 1. Top BRYANT LE monument, Ogling book & Signpost headland
 		{
 			style: "meadow",
-			cliff: 68,
+			cliff: 86,
 			blobs: [
-				[378, 760, 290, 118],
-				[395, 920, 265, 130],
-				[185, 1070, 165, 95],
-				[340, 1110, 155, 105],
-				[575, 1105, 185, 145],
-				[460, 1215, 165, 86],
+				[384, 830, 315, 134],
+				[398, 1020, 295, 148],
+				[188, 1235, 185, 118],
+				[365, 1280, 175, 120],
+				[590, 1280, 200, 170],
+				[490, 1425, 195, 102],
 			],
 			hills: [
-				[378, 725, 240, 62],
-				[185, 1045, 110, 48],
+				[384, 795, 260, 70],
+				[188, 1205, 125, 58],
 			],
 		},
-		// 2. Macroni crossing ledges (west & east banks of the turquoise river)
+		// 2. Macroni crossing ledges (west & east riverbanks)
 		{
 			style: "meadow",
-			cliff: 64,
+			cliff: 82,
 			blobs: [
-				[155, 1365, 155, 72],
-				[575, 1365, 175, 76],
+				[148, 1678, 165, 86],
+				[590, 1682, 190, 88],
 			],
-			hills: [[580, 1350, 115, 38]],
+			hills: [[595, 1666, 125, 44]],
 		},
 		// 3. Left Automated factory terrace (west)
 		{
 			style: "meadow",
-			cliff: 70,
+			cliff: 88,
 			blobs: [
-				[185, 1670, 195, 115],
-				[145, 1830, 145, 95],
+				[228, 2204, 236, 134],
+				[205, 2355, 190, 110],
 			],
-			hills: [[175, 1635, 145, 58]],
+			hills: [[220, 2168, 175, 68]],
 		},
 		// 4. Floating Bloxed cube sky-island (east)
 		{
 			style: "floating",
-			cliff: 62,
-			blobs: [[622, 1625, 116, 62]],
-			hills: [[622, 1605, 84, 34]],
+			cliff: 76,
+			blobs: [[624, 2378, 132, 74]],
+			hills: [[624, 2354, 96, 42]],
 		},
 		// 5. Mints & Shapens peninsula
 		{
 			style: "meadow",
-			cliff: 66,
+			cliff: 84,
 			blobs: [
-				[185, 1995, 195, 125],
-				[390, 2035, 175, 105],
-				[585, 2015, 185, 118],
+				[168, 2760, 198, 140],
+				[378, 2810, 195, 122],
+				[572, 2790, 212, 140],
 			],
 			hills: [
-				[175, 1965, 135, 58],
-				[585, 1975, 135, 58],
+				[158, 2728, 135, 64],
+				[564, 2750, 165, 68],
 			],
 		},
 		// 6. Bruhs sunny tropical beach (bottom)
@@ -412,164 +357,101 @@ export const tallMap: WorldMap = {
 			style: "beach",
 			cliff: 0,
 			blobs: [
-				[220, 2245, 240, 105],
-				[480, 2255, 235, 98],
-				[180, 2335, 215, 72],
+				[224, 3095, 250, 115],
+				[510, 3108, 252, 110],
+				[200, 3190, 235, 80],
 			],
-			hills: [[380, 2225, 165, 42]],
+			hills: [[388, 3075, 180, 48]],
 		},
 	],
 	roads: [
 		// Winding road down from BRYANT LE past Signpost toward Macroni
 		[
-			[385, 875, 20],
-			[475, 915, 20],
-			[495, 985, 20],
-			[455, 1075, 20],
-			[495, 1175, 20],
-			[460, 1260, 20],
+			[384, 966, 22],
+			[456, 1030, 22],
+			[462, 1140, 22],
+			[432, 1270, 22],
+			[448, 1400, 22],
+			[455, 1475, 22],
 		],
-		// West factory path down to Mints & beach
+		// West factory plaza road curving onto the horizontal rope bridge
 		[
-			[220, 1665, 20],
-			[150, 1735, 20],
-			[120, 1870, 20],
-			[230, 1945, 20],
-			[360, 1995, 22],
-			[280, 2085, 20],
-			[175, 2160, 20],
+			[236, 2228, 22],
+			[218, 2318, 22],
+			[276, 2372, 22],
+			[346, 2372, 20],
 		],
-		// Shapens dome path
+		// Mints to Shapens peninsula road
 		[
-			[360, 1995, 20],
-			[490, 2025, 20],
-			[595, 2025, 20],
+			[158, 2795, 22],
+			[340, 2815, 24],
+			[536, 2818, 22],
 		],
 	],
 	bridges: [
-		// Hanging rope bridge linking Left Automated factory to Floating Bloxed island
+		// Strictly horizontal rope bridge (angle = 0) linking Factory terrace to Floating Bloxed island
 		{
 			kind: "rope",
-			from: [358, 1624],
-			to: [544, 1612],
-			deckHalf: 20,
+			from: [340, 2372],
+			to: [524, 2372],
+			deckHalf: 22,
 			sag: 18,
 		},
 	],
 	props: [
-		// ---- Stacked BRYANT / LE carved stone monument
+		// ---- Stacked BRYANT / LE carved stone monument (exact 1:1 crop from 760x144 atlas)
 		{
 			id: "letters",
 			sprite: "letters",
-			x: 378,
-			y: 744,
-			scale: 1.05,
-			crop: [0, 444],
+			x: 384,
+			y: 804,
+			crop: [0, 548],
 		},
 		{
 			id: "letters2",
 			sprite: "letters",
-			x: 378,
-			y: 856,
-			scale: 1.05,
-			crop: [466, 154],
+			x: 384,
+			y: 936,
+			crop: [592, 168],
 		},
-		{ id: "wall_t1", sprite: "wall", x: 220, y: 832, scale: 0.65 },
-		{ id: "flowers_t1", sprite: "flowers", x: 545, y: 855, scale: 0.7 },
+		{ id: "wall_t1", sprite: "wall", x: 184, y: 924 },
+		{ id: "flowers_t1", sprite: "flowers", x: 586, y: 940 },
 
 		// ---- Ogling book & wooden signpost
-		{
-			id: "book",
-			sprite: "book",
-			x: 182,
-			y: 1058,
-			scale: 0.78,
-			landmark: "ogling",
-		},
-		{ id: "fence_t1", sprite: "fence", x: 342, y: 1038, scale: 0.76 },
-		{ id: "fence_t2", sprite: "fence", x: 356, y: 1146, scale: 0.72 },
-		{ id: "post", sprite: "post", x: 604, y: 1272, scale: 1.15 },
+		{ id: "book", sprite: "book", x: 186, y: 1236, landmark: "ogling" },
+		{ id: "fence_t1", sprite: "fence", x: 128, y: 1322 },
+		{ id: "post", sprite: "post", x: 602, y: 1476 },
 
 		// ---- Macroni pasta arch & river rocks
-		{ id: "sea_t1", sprite: "sea_rock_b", x: 405, y: 1474, scale: 0.72 },
-		{ id: "fence_t3", sprite: "fence", x: 106, y: 1326, scale: 0.72 },
-		{
-			id: "arch",
-			sprite: "arch",
-			x: 348,
-			y: 1384,
-			scale: 0.96,
-			landmark: "macroni",
-		},
-		{ id: "bush_tm", sprite: "bush", x: 668, y: 1330, scale: 0.85 },
+		{ id: "sea_t1", sprite: "sea_rock_b", x: 406, y: 1806 },
+		{ id: "fence_t3", sprite: "fence", x: 102, y: 1644 },
+		{ id: "arch", sprite: "arch", x: 356, y: 1696, landmark: "macroni" },
+		{ id: "bush_tm", sprite: "bush", x: 682, y: 1648 },
 
 		// ---- Left Automated factory & floating Bloxed cubes
-		{
-			id: "shop",
-			sprite: "shop",
-			x: 174,
-			y: 1680,
-			scale: 0.78,
-			landmark: "left",
-		},
-		{ id: "crates_t", sprite: "crates", x: 325, y: 1712, scale: 0.62 },
-		{
-			id: "cubes",
-			sprite: "cubes",
-			x: 622,
-			y: 1618,
-			scale: 0.72,
-			landmark: "bloxed",
-		},
+		{ id: "shop", sprite: "shop", x: 248, y: 2222, landmark: "left" },
+		{ id: "crates_t", sprite: "crates", x: 344, y: 2306 },
+		{ id: "cubes", sprite: "cubes", x: 624, y: 2368, landmark: "bloxed" },
 
 		// ---- Mints tower & Shapens dome
-		{
-			id: "mill",
-			sprite: "mill",
-			x: 158,
-			y: 2018,
-			scale: 0.98,
-			landmark: "mints",
-		},
-		{
-			id: "dome",
-			sprite: "dome",
-			x: 575,
-			y: 2012,
-			scale: 0.82,
-			landmark: "shapens",
-		},
-		{ id: "tree_tp1", sprite: "tree_oak", x: 365, y: 1922, scale: 0.72 },
-		{ id: "flowers_tp", sprite: "flowers", x: 315, y: 2032, scale: 0.72 },
-		{ id: "rock_tp1", sprite: "rock", x: 688, y: 2048, scale: 0.65 },
+		{ id: "mill", sprite: "mill", x: 136, y: 2784, landmark: "mints" },
+		{ id: "dome", sprite: "dome", x: 548, y: 2816, landmark: "shapens" },
+		{ id: "tree_tp1", sprite: "tree_oak", x: 318, y: 2678 },
+		{ id: "flowers_tp", sprite: "flowers", x: 306, y: 2816 },
+		{ id: "rock_tp1", sprite: "rock", x: 706, y: 2856 },
 
 		// ---- Bruhs sunny beach
-		{
-			id: "firepit_t",
-			sprite: "firepit",
-			x: 384,
-			y: 2236,
-			scale: 0.76,
-			foot: 2224,
-		},
+		{ id: "firepit_t", sprite: "firepit", x: 376, y: 3106, foot: 3094 },
 		{
 			id: "palm_t",
 			sprite: "palm",
-			x: 658,
-			y: 2260,
-			scale: 0.86,
+			x: 676,
+			y: 3156,
 			flip: true,
 			landmark: "bruhs",
 		},
-		{
-			id: "beach_t",
-			sprite: "beach",
-			x: 520,
-			y: 2282,
-			scale: 0.74,
-			landmark: "bruhs",
-		},
-		{ id: "rock_tb", sprite: "rock", x: 60, y: 2236, scale: 0.72 },
+		{ id: "beach_t", sprite: "beach", x: 520, y: 3150, landmark: "bruhs" },
+		{ id: "rock_tb", sprite: "rock", x: 58, y: 3088 },
 	],
 };
 
