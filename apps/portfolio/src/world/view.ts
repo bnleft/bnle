@@ -4,7 +4,7 @@ import { type Sky, skyAt } from "./clock";
 import { isMoonUp, moonShadowPath, sunButtonHeight, sunHeight } from "./depth";
 import type { World } from "./engine";
 import { type Kind, layouts } from "./layout";
-import { lookAtName, panKey, signAt, signSpots } from "./look";
+import { openView, panKey, signAt, signSpots } from "./look";
 import type { ResidentState } from "./residents";
 
 /** The same line is in world.css. */
@@ -124,6 +124,7 @@ export function startView(root: HTMLElement) {
 		starting?.abort();
 		world = undefined;
 		root.classList.remove("alive");
+		for (const sign of signs) sign.classList.remove("on");
 		sun.hidden = false;
 		showLight();
 		look();
@@ -142,11 +143,12 @@ export function startView(root: HTMLElement) {
 				say,
 				hourShift: shift,
 				initialPan: kind === "wide" ? panOffset() : 0,
-				savedResidents,
+				...(savedResidents && { savedResidents }),
 				signal: mine.signal,
 				onPoint: (id) => {
 					for (const sign of signs)
 						sign.classList.toggle("on", sign.dataset["sign"] === id);
+					positionCaption();
 				},
 			});
 			if (mine.signal.aborted) return;
@@ -161,11 +163,6 @@ export function startView(root: HTMLElement) {
 			console.warn("The world stayed asleep:", problem);
 		}
 	}
-	tall.addEventListener("change", () => {
-		lookAtName(view);
-		saveView();
-		wake();
-	});
 	calm.addEventListener("change", wake);
 
 	sun.addEventListener("click", () => {
@@ -194,6 +191,68 @@ export function startView(root: HTMLElement) {
 		tall: signSpots(layouts.tall),
 	};
 
+	// Remember the last position before the browser resizes the old map away.
+	let kind: Kind = tall.matches ? "tall" : "wide";
+	type Position = { mid: number; y: number; project: ProjectId };
+	const positions: Partial<Record<Kind, Position>> = {};
+
+	// Follow the map with Tab. Keep the profile group together above the
+	// projects in portrait, where the post stands by the very first island.
+	function orderLinks() {
+		const focused = document.activeElement;
+		const profiles = find(stage, "nav");
+		const projects = find(stage, "ul");
+		const heading = find(stage, "#projects");
+		if (kind === "tall") heading.before(profiles);
+		else projects.after(profiles);
+		for (const { id } of [...spots[kind]].sort((a, b) => a.at - b.at)) {
+			const item = signs.find(
+				(sign) => sign.dataset["sign"] === id,
+			)?.parentElement;
+			if (item) projects.append(item);
+		}
+		if (focused instanceof HTMLAnchorElement && stage.contains(focused)) {
+			focused.focus({ preventScroll: true });
+		}
+	}
+	orderLinks();
+
+	tall.addEventListener("change", () => {
+		const previous = positions[kind];
+		kind = tall.matches ? "tall" : "wide";
+		const saved = positions[kind];
+		const project = signs.find((sign) => sign.matches(":focus-visible"))
+			?.dataset["sign"] as ProjectId | undefined;
+		const target = project ?? previous?.project;
+		if (saved && saved.project === target) {
+			view.scrollLeft = saved.mid * room();
+			window.scrollTo(0, saved.y);
+		} else {
+			openView(view, layouts.wide.depth.slide, false);
+			const spot = spots[kind].find((spot) => spot.id === target);
+			if (spot) {
+				if (kind === "wide") view.scrollLeft = spot.at * room();
+				else
+					window.scrollTo(
+						0,
+						spot.at * (view.clientHeight - window.innerHeight),
+					);
+			}
+		}
+		orderLinks();
+		wake();
+		if (
+			document.activeElement instanceof HTMLAnchorElement &&
+			stage.contains(document.activeElement)
+		) {
+			document.activeElement.scrollIntoView({
+				block: "nearest",
+				inline: "nearest",
+			});
+		}
+		saveView();
+	});
+
 	function saveView() {
 		try {
 			sessionStorage.setItem(
@@ -208,6 +267,7 @@ export function startView(root: HTMLElement) {
 	}
 
 	function look() {
+		if (tall.matches !== (kind === "tall")) return;
 		const max = room();
 		const left = clampedLeft();
 		if (max > 0) middle = left / max;
@@ -233,7 +293,6 @@ export function startView(root: HTMLElement) {
 				String(leftward ? left < 4 : left > max - 4),
 			);
 		}
-		if (!touch.matches) return;
 		const page = document.documentElement;
 		const down = page.scrollHeight - window.innerHeight;
 		const progress = tall.matches
@@ -241,9 +300,13 @@ export function startView(root: HTMLElement) {
 				? window.scrollY / down
 				: 0.5
 			: middle;
-		const near = signAt(spots[tall.matches ? "tall" : "wide"], progress);
-		for (const sign of signs)
-			sign.classList.toggle("near", sign.dataset["sign"] === near);
+		const near = signAt(spots[kind], progress);
+		positions[kind] = { mid: middle, y: window.scrollY, project: near };
+		if (touch.matches) {
+			for (const sign of signs)
+				sign.classList.toggle("near", sign.dataset["sign"] === near);
+		}
+		positionCaption();
 	}
 	const turn = (direction: number) =>
 		view.scrollBy({
@@ -274,6 +337,7 @@ export function startView(root: HTMLElement) {
 		} catch {}
 	});
 	window.addEventListener("resize", () => {
+		if (tall.matches !== (kind === "tall")) return;
 		view.scrollLeft = middle * room();
 		look();
 	});
@@ -301,14 +365,70 @@ export function startView(root: HTMLElement) {
 		turn(direction);
 	});
 
+	// One description at a time. Focus wins over the pointer and scroll hints.
+	// Measure after native focus scrolling and the canvas camera have moved.
+	let captionFrame = 0;
+	function positionCaption() {
+		if (captionFrame) return;
+		captionFrame = requestAnimationFrame(() => {
+			captionFrame = 0;
+			const active =
+				signs.find((sign) => sign.matches(":focus-visible")) ??
+				signs.find((sign) => !touch.matches && sign.matches(":hover")) ??
+				signs.find((sign) => sign.classList.contains("on")) ??
+				signs.find((sign) => sign.classList.contains("near"));
+			const box = active?.getBoundingClientRect();
+			const visible =
+				box &&
+				box.left >= 0 &&
+				box.right <= window.innerWidth &&
+				box.top >= 0 &&
+				box.bottom <= window.innerHeight;
+			for (const sign of signs)
+				sign.classList.toggle("described", Boolean(visible && sign === active));
+			if (!active || !box || !visible) return;
+			const caption = find(active, ".caption");
+			const below = tall.matches && active.dataset["sign"] !== "bruhs";
+			const height = caption.offsetHeight + 10;
+			const width = caption.offsetWidth;
+			caption.classList.toggle(
+				"above",
+				below && box.bottom + height > window.innerHeight && box.top > height,
+			);
+			caption.classList.toggle(
+				"below",
+				!below && box.top < height && box.bottom + height < window.innerHeight,
+			);
+			const left = tall.matches
+				? active.classList.contains("from-left")
+					? box.left
+					: box.right - width
+				: box.left + (box.width - width) / 2;
+			// Leave the tip of the adjacent wooden plank clear on small phones.
+			const edge =
+				tall.matches && active.dataset["sign"] === "ogling"
+					? window.innerWidth * 0.59
+					: window.innerWidth;
+			const bounded = Math.max(12, Math.min(edge - width - 12, left));
+			caption.style.marginLeft = `${bounded - left}px`;
+		});
+	}
+	document.fonts.ready.then(positionCaption);
+
 	// ---- signs light up while they are pointed at
 
 	for (const sign of signs) {
 		const id = sign.dataset["sign"] as ProjectId;
 		for (const event of ["pointerenter", "focus"])
-			sign.addEventListener(event, () => world?.point(id));
+			sign.addEventListener(event, () => {
+				world?.point(id);
+				positionCaption();
+			});
 		for (const event of ["pointerleave", "blur"])
-			sign.addEventListener(event, () => world?.point(null));
+			sign.addEventListener(event, () => {
+				world?.point(null);
+				positionCaption();
+			});
 	}
 	root.querySelectorAll<HTMLElement>("[data-plank]").forEach((plank, i) => {
 		for (const event of ["pointerenter", "focus"])

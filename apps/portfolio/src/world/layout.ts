@@ -102,11 +102,11 @@ export const wide: Layout = {
 		bruhs: [3510, 1085],
 	},
 	planks: [
-		[1938, 841, -3.5, 210],
-		[1900, 919, 3.5, 210],
-		[1938, 992, 0.0, 210],
-		[1904, 1063, -5.0, 206],
-		[1932, 1135, -2.0, 206],
+		[1938, 811, -3.5, 210],
+		[1900, 899, 3.5, 210],
+		[1938, 987, 0.0, 210],
+		[1904, 1075, -5.0, 206],
+		[1932, 1163, -2.0, 206],
 	],
 	walks: [
 		// Southwest road across the horizontal wooden bridge and up into the central meadow
@@ -246,7 +246,7 @@ export const wide: Layout = {
 	plants: [
 		[0, -30, 0.24],
 		[3, 160, 0.34],
-		[2, 820, 0.44],
+		[2, 820, 0.72],
 		[1, 1470, 0.3],
 		[1, 1830, 0.24],
 	],
@@ -270,11 +270,11 @@ export const tall: Layout = {
 		bruhs: [240, 3198],
 	},
 	planks: [
-		[620, 1065, -3.5, 210],
-		[582, 1143, 3.5, 210],
-		[620, 1216, 0.0, 210],
-		[586, 1287, -5.0, 206],
-		[614, 1359, -2.0, 206],
+		[620, 975, -3.5, 210],
+		[582, 1081, 3.5, 210],
+		[620, 1187, 0.0, 210],
+		[586, 1293, -5.0, 206],
+		[614, 1399, -2.0, 206],
 	],
 	walks: [
 		// Monument promenade past signpost
@@ -388,6 +388,10 @@ export const tall: Layout = {
 };
 
 export const layouts: Record<Kind, Layout> = { wide, tall };
+
+/** The middle of the first plank sits 29.5 native pixels below the pole tip. */
+export const postTop = (layout: Layout) =>
+	Math.round(((layout.planks[0]?.[1] ?? 0) - 59) / 2);
 
 export const BOARD_HEIGHT = 21;
 const POSTS = 9;

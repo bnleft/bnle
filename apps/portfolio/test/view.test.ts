@@ -52,7 +52,12 @@ test("at the very end of the phone world, the last sign is the one that speaks",
 });
 
 test("openView works on its own, centering on a fresh visit and restoring scroll on reload", () => {
-	const run = (saved: string | null, tall: boolean) => {
+	const run = (
+		saved: string | null,
+		tall: boolean,
+		innerHeight = 844,
+		height = tall ? 1230 : 760,
+	) => {
 		const scrolled: number[] = [];
 		const edge: Record<string, string> = {};
 		const vars: Record<string, string> = {};
@@ -63,7 +68,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			scrollLeft: 0,
 			getBoundingClientRect: () => ({
 				width: tall ? 390 : 2000,
-				height: tall ? 1230 : 760,
+				height,
 			}),
 		};
 		const fn = new Function(
@@ -81,7 +86,7 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			{ getItem: () => saved },
 			history,
 			{
-				innerHeight: 844,
+				innerHeight,
 				scrollTo: (_x: number, y: number) => scrolled.push(y),
 			},
 			{
@@ -103,6 +108,13 @@ test("openView works on its own, centering on a fresh visit and restoring scroll
 			restoration: history.scrollRestoration,
 		};
 	};
+	// A narrow landscape viewport still uses the panorama. The name and
+	// every profile must fit at its shortest supported height.
+	const phone = run(null, false, 320, 640).scrollY ?? -1;
+	assert.ok(phone > 0 && phone <= 302 && phone + 320 >= 603.5);
+	const tablet = run(null, true, 1024, 3240).scrollY ?? -1;
+	assert.ok(tablet <= 668 && tablet + 1024 >= 1452);
+	assert.equal(run(null, true, 844, 1645).scrollY, 0);
 	assert.deepEqual(run(null, false), {
 		scrollLeft: 500,
 		scrollY: 0,

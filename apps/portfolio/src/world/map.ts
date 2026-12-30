@@ -96,6 +96,7 @@ export const wideMap: WorldMap = {
 				[245, 576, 155, 73],
 				[415, 553, 138, 66],
 				[532, 553, 100, 58],
+				[606, 540, 46, 31], // turf under the east foot of the pasta arch
 				[578, 596, 78, 42],
 			],
 			hills: [
@@ -108,10 +109,12 @@ export const wideMap: WorldMap = {
 			style: "meadow",
 			cliff: 45,
 			blobs: [
-				[960, 390, 222, 43],
+				[960, 390, 228, 44],
 				[822, 461, 128, 59],
 				[768, 519, 72, 42],
+				[710, 506, 51, 25], // Mints fence and pine
 				[968, 493, 162, 71],
+				[1064, 433, 62, 42], // eastern end of the promenade
 				[892, 579, 125, 65],
 				[1065, 584, 150, 67],
 				[1172, 559, 88, 53],
@@ -231,12 +234,11 @@ export const wideMap: WorldMap = {
 
 		// ---- Central BRYANT LE monument, Mints, Signpost & Village
 		{ id: "letters", sprite: "letters", x: 960, y: 370 },
-		{ id: "wall_c1", sprite: "wall", x: 810, y: 408 },
-		{ id: "wall_c2", sprite: "wall", x: 1110, y: 409 },
-		{ id: "flowers_c1", sprite: "flowers", x: 892, y: 413 },
-		{ id: "flowers_c2", sprite: "flowers", x: 1030, y: 414 },
+		{ id: "wall_c1", sprite: "wall", x: 810, y: 414 },
+		{ id: "wall_c2", sprite: "wall", x: 1110, y: 414 },
+		{ id: "flowers_c1", sprite: "flowers", x: 892, y: 416 },
+		{ id: "flowers_c2", sprite: "flowers", x: 1030, y: 416 },
 		{ id: "tree_c1", sprite: "tree_pine", x: 692, y: 499 },
-		{ id: "tree_c2", sprite: "tree_oak", x: 1085, y: 445 },
 		{ id: "mill", sprite: "mill", x: 762, y: 503, landmark: "mints" },
 		{ id: "fence_m", sprite: "fence", x: 706, y: 512 },
 		{ id: "house_b", sprite: "house_b", x: 1102, y: 514 },
@@ -420,7 +422,7 @@ export const tallMap: WorldMap = {
 			crop: [296, 84],
 		},
 		{ id: "wall_t1", sprite: "wall", x: 92, y: 462 },
-		{ id: "flowers_t1", sprite: "flowers", x: 293, y: 470 },
+		{ id: "flowers_t1", sprite: "flowers", x: 293, y: 450 },
 
 		// ---- Ogling book & wooden signpost
 		{ id: "book", sprite: "book", x: 93, y: 618, landmark: "ogling" },

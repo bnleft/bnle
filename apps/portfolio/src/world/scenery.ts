@@ -945,7 +945,8 @@ export function createScenery(
 
 	// ---- signs (native 1x)
 
-	function drawSign({ id, x, y, width, height, board, studio }: Sign) {
+	function drawSign(sign: Sign) {
+		const { id, x, y, width, height, studio } = sign;
 		const left = Math.round(x / 2 - width / 2);
 		const ground = Math.round(y / 2);
 		const posts = height - BOARD_HEIGHT;
@@ -993,7 +994,13 @@ export function createScenery(
 				brush.rect(post - 1, ground - 1, 6, 1, "#463e4a");
 			}
 		}
-		brush.target.drawImage(board, left + brush.offset, ground - height - lift);
+		drawBoard(sign);
+	}
+
+	function drawBoard({ id, x, y, width, height, board }: Sign) {
+		const left = Math.round(x / 2 - width / 2);
+		const top = Math.round(y / 2) - height - (lit(id) ? 2 : 0);
+		brush.target.drawImage(board, left + brush.offset, top);
 	}
 
 	function drawPlanks() {
@@ -1061,6 +1068,19 @@ export function createScenery(
 		}
 		target.globalAlpha = 1;
 		target.globalCompositeOperation = "source-over";
+		// Let the wood, posts and landscape go dark while the navigation stays legible.
+		const illumination = night * 0.75 + sunset * 0.5;
+		if (illumination > 0.01) {
+			brush.faded(illumination, () => {
+				for (const sign of signs) {
+					brush.offset = depth.shift(sign.y, scene.camera);
+					drawBoard(sign);
+				}
+				brush.offset = depth.shift(terrain.footOf("post"), scene.camera);
+				drawPlanks();
+				brush.offset = 0;
+			});
+		}
 		if (night <= 0.02) return;
 		const glow = (
 			x: number,

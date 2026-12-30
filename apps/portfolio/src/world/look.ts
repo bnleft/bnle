@@ -35,27 +35,15 @@ export function signAt(spots: Spot[], progress: number): ProjectId {
 }
 
 /**
- * Open on the name, also where the wide world is bigger than the window, like on a sideways phone.
- * The page runs this before anything is drawn, as a copy of its text, so it can't use anything
- * outside itself.
- */
-export function lookAtName(view: HTMLElement) {
-	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-	const { width, height } = view.getBoundingClientRect();
-	const wide = width > height && height > window.innerHeight;
-	window.scrollTo(0, wide ? height * 0.63 - window.innerHeight * 0.55 : 0);
-}
-
-/**
  * Restore where the visitor was looking on refresh, or open on the name on a fresh visit.
  * Serialized inline into the page before first paint, so it must stay self-contained.
  */
-export function openView(view: HTMLElement, wideSlide = 0.17) {
+export function openView(view: HTMLElement, wideSlide = 0.17, restore = true) {
 	const tall = matchMedia("(max-aspect-ratio: 9 / 10)").matches;
 	const kind = tall ? "tall" : "wide";
 	let saved: { kind?: string; mid?: number; y?: number } | null = null;
 	try {
-		const raw = sessionStorage.getItem("world:view");
+		const raw = restore && sessionStorage.getItem("world:view");
 		if (raw) saved = JSON.parse(raw);
 	} catch {}
 	if (
@@ -81,7 +69,11 @@ export function openView(view: HTMLElement, wideSlide = 0.17) {
 		return;
 	}
 	view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-	const { width, height } = view.getBoundingClientRect();
-	const wide = width > height && height > window.innerHeight;
-	window.scrollTo(0, wide ? height * 0.63 - window.innerHeight * 0.55 : 0);
+	const { height } = view.getBoundingClientRect();
+	// In portrait fit the first project and the last profile plank. On a short
+	// panorama center the strip from the monument to the base of the post.
+	const y = tall
+		? height * (727 / 1620) + 8 - window.innerHeight
+		: height * (452 / 640) - window.innerHeight / 2;
+	window.scrollTo(0, Math.max(0, Math.min(height - window.innerHeight, y)));
 }

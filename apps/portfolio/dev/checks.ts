@@ -253,9 +253,16 @@ export async function runChecks() {
 			tap(x, y);
 			const { missing } = world.inspect.terrain.count();
 			check("tapped ground breaks", missing > 30, `${missing} pixels`);
-			run(4);
-			check("the jetpack robot comes", world.inspect.scenery.repairing());
-			run(9);
+			// Travel time depends on the robot's starting position. Observe the
+			// repair after dispatch, before the eight-second automatic fallback.
+			run(1.5);
+			let arrived = false;
+			for (let i = 0; i < 60; i++) {
+				run(0.1);
+				if (world.inspect.scenery.repairing()) arrived = true;
+			}
+			check("the jetpack robot comes", arrived);
+			run(5.5);
 			const left = world.inspect.terrain.count().missing;
 			check("and puts every pixel back", left === 0, `${left} missing`);
 		},
@@ -384,6 +391,51 @@ export async function runChecks() {
 				(slides[0] ?? 0) > (slides[1] ?? 0),
 				slides,
 			);
+		},
+		grounding({ world }) {
+			const { terrain } = world.inspect;
+			for (const [index, path] of [
+				...layout.walks,
+				...layout.couriers,
+				layout.patrol,
+			].entries()) {
+				let wet = 0;
+				for (let i = 1; i < path.length; i++) {
+					const [x, y] = path[i - 1] ?? [0, 0];
+					const [endX, endY] = path[i] ?? [0, 0];
+					const steps = Math.max(
+						1,
+						Math.ceil(Math.hypot(endX - x, endY - y) / 2),
+					);
+					for (let step = 0; step <= steps; step++) {
+						const t = step / steps;
+						if (
+							terrain.isWater(
+								Math.round((x + (endX - x) * t) / 2),
+								Math.round((y + (endY - y) * t) / 2),
+							)
+						)
+							wet++;
+					}
+				}
+				check(`ground route ${index + 1} stays out of water`, wet === 0);
+			}
+			if (kind === "wide") {
+				for (const id of ["fence_m", "arch"]) {
+					const prop = terrain.objectAt(id);
+					if (!prop) {
+						check(`found ${id}`, false);
+						continue;
+					}
+					const row = prop.foot / 2;
+					let wet = 0;
+					for (let x = 0; x < prop.width; x++) {
+						const pixel = prop.original[(row - prop.y) * prop.width + x] ?? 0;
+						if (pixel >>> 24 > 128 && terrain.isWater(prop.x + x, row)) wet++;
+					}
+					check(`${id} rests on its bank`, wet === 0, wet);
+				}
+			}
 		},
 		links({ world, run }) {
 			const shape = matchMedia("(max-aspect-ratio: 9 / 10)").matches

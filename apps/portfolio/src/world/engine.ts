@@ -85,7 +85,7 @@ export async function startWorld({
 	];
 	const art = await loadArt(kind, signal);
 	/** Waking up is a lot of work. Taps and scrolling get a turn in between. */
-	const breathe = () => new Promise((next) => setTimeout(next));
+	const breathe = () => new Promise<void>((next) => setTimeout(next));
 	const frameBox = stage.parentElement ?? stage;
 
 	canvas.width = width;

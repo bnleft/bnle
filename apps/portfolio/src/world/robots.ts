@@ -22,7 +22,6 @@ const VISOR = "#131930";
 const VISOR_GLARE = "#2b4578";
 const SLATE = "#4b5466";
 const SLATE_HI = "#7b88a1";
-const SLATE_MID = "#3c4454";
 const SLATE_DK = "#282e3d";
 const BRASS = "#c78a47";
 const BRASS_HI = "#edc182";

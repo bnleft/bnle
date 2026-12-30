@@ -3,7 +3,7 @@ import type { Art, SpriteName } from "./art";
 import { type Brush, type Surface, surface } from "./brush";
 import type { Light } from "./clock";
 import type { Depth } from "./depth";
-import type { Layout } from "./layout";
+import { type Layout, postTop } from "./layout";
 import { type Blob, type Bridge, type Island, worldMaps } from "./map";
 import { random, windAt } from "./scene";
 
@@ -585,7 +585,7 @@ export async function createTerrain(
 		const colors = new Uint32Array(image.data.buffer);
 		things.push({
 			name,
-			landmark,
+			...(landmark && { landmark }),
 			foot,
 			x,
 			y,
@@ -734,8 +734,14 @@ export async function createTerrain(
 		const scale = prop.scale ?? 1;
 		const [cropX, cropW] = prop.crop ?? [0, sw];
 		const dw = Math.max(1, Math.round(cropW * scale));
-		const dh = Math.max(1, Math.round(sh * scale));
-		const dfoot = Math.round(sfoot * scale);
+		const dfoot =
+			prop.sprite === "post"
+				? prop.y - postTop(layout)
+				: Math.round(sfoot * scale);
+		const dh =
+			prop.sprite === "post"
+				? dfoot + sh - sfoot
+				: Math.max(1, Math.round(sh * scale));
 		const left = Math.round(prop.x - dw / 2);
 		const top = Math.round(prop.y - dfoot);
 
@@ -780,6 +786,31 @@ export async function createTerrain(
 				if (prop.flip) {
 					ctx.translate(dw, 0);
 					ctx.scale(-1, 1);
+				}
+				if (prop.sprite === "post") {
+					// Keep each painted arrow at 1:1. Only extend the bare pole
+					// between boards, so the links and lettering share one pitch.
+					const slices = [
+						[0, 50, 29.5],
+						[50, 87, 68.5],
+						[87, 120, 105],
+						[120, 160, 140.5],
+						[160, 193, 176.5],
+					] as const;
+					const strip = (from: number, y: number, rows: number) => {
+						ctx.drawImage(art.atlas, sx, sy + from, sw, rows, 0, y, dw, rows);
+					};
+					let end = 0;
+					for (const [i, [start, stop, center]] of slices.entries()) {
+						const y = Math.round(
+							layout.planks[i][1] / 2 - top - center + start,
+						);
+						if (y > end) strip(193, end, y - end);
+						strip(start, y, stop - start);
+						end = y + stop - start;
+					}
+					strip(sh - (dh - end), end, dh - end);
+					return;
 				}
 				ctx.drawImage(art.atlas, sx + cropX, sy, cropW, sh, 0, 0, dw, dh);
 			},

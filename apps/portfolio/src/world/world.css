@@ -245,7 +245,7 @@ html[data-orb="moon"] .world .orb-mouth {
 .world .sign::after {
 	content: "";
 	position: absolute;
-	inset: -8px;
+	inset: -10px -8px;
 }
 /* Bruhs 2px beveled pixel-art frame: square corners, light/dark bevel, ink box-shadow keeping outline free for focus. */
 .world .caption {
@@ -254,6 +254,7 @@ html[data-orb="moon"] .world .orb-mouth {
 	bottom: calc(100% + 0.55em);
 	z-index: 1;
 	width: max-content;
+	max-width: min(24em, 90vw);
 	translate: -50% 0;
 	padding: 0.22em 0.6em 0.26em;
 	background: var(--paper);
@@ -267,10 +268,11 @@ html[data-orb="moon"] .world .orb-mouth {
 	opacity: 0;
 	transform: translateY(4px);
 	pointer-events: none;
-	transition: opacity 0.16s, transform 0.16s steps(3);
+	transition: none;
 }
-.world .sign:is(:focus-visible, .on, .near) .caption {
+.world .sign.described .caption {
 	opacity: 1;
+	transition: opacity 0.16s, transform 0.16s steps(3);
 	transform: none;
 }
 
@@ -286,10 +288,11 @@ html[data-orb="moon"] .world .orb-mouth {
 .world :is(.sign, .plank) {
 	scroll-margin: 70px 90px;
 }
-@media (hover: hover) {
-	.world .sign:hover .caption {
-		opacity: 1;
-		transform: none;
+/* Fill the gap up to the shortest plank pitch without overlapping neighbours. */
+@media (any-pointer: coarse) {
+	.world .plank {
+		height: max(44px, 5%);
+		rotate: none;
 	}
 }
 
@@ -405,6 +408,25 @@ html[data-orb="moon"] .world .orb-mouth {
 	}
 }
 
+/* Keep the controls below the planks on laptops. Short touch screens
+   pan directly. Short pointer windows use the sky above the signs. */
+@media (max-height: 1200px) {
+	.world .look {
+		bottom: 8px;
+	}
+}
+@media (max-height: 639px), (max-height: 1030px) and (max-aspect-ratio: 7 / 4) {
+	.world .look {
+		top: 12px;
+		bottom: auto;
+	}
+}
+@media (max-height: 639px) and (hover: none) {
+	.world .look {
+		display: none;
+	}
+}
+
 /* ---- which light the still picture is in */
 
 html[data-light="sunset"] .world .still {
@@ -424,6 +446,13 @@ html[data-light="sunset"] .world .orb {
 }
 html[data-light="night"] .world .orb {
 	top: var(--wide-orb-y, var(--wide-orb-night));
+}
+
+/* Keep the mill description on its side of the profile post. */
+@media (min-aspect-ratio: 9 / 10) and (max-width: 900px) {
+	.world .sign[data-sign="mints"] .caption {
+		max-width: 11em;
+	}
 }
 
 /* ---- the tall world, for windows narrower than 9:10 (the same line is in view.ts) */
@@ -509,6 +538,9 @@ html[data-light="night"] .world .orb {
 		bottom: auto;
 		transform: translateY(-4px);
 	}
+	.world .sign[data-sign="mints"] .caption {
+		max-width: 45cqw;
+	}
 	.world .sign[data-sign="bruhs"] .caption {
 		top: auto;
 		bottom: calc(100% + 0.35em);
@@ -531,6 +563,12 @@ html[data-light="night"] .world .orb {
 		height: 1.65%;
 		rotate: var(--tall-tilt);
 	}
+	@media (any-pointer: coarse) {
+		.world .plank {
+			height: max(44px, 2.3%);
+			rotate: none;
+		}
+	}
 	.world .say {
 		font-size: max(14px, 3.4cqw);
 	}
@@ -542,8 +580,17 @@ html[data-light="night"] .world .orb {
 	}
 }
 
+.world .sign .caption.above {
+	top: auto;
+	bottom: calc(100% + 0.55em);
+}
+.world .sign[data-sign] .caption.below {
+	top: calc(100% + 0.55em);
+	bottom: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.world .caption,
+	.world .sign.described .caption,
 	.world canvas,
 	.world .control {
 		transition: none;

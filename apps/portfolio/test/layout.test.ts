@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fingerprint } from "../art/fingerprint.mjs";
 import { profiles, projects } from "../src/data/links.ts";
 import { depthOf } from "../src/world/depth.ts";
-import { type Kind, layouts, signSize } from "../src/world/layout.ts";
+import { type Kind, layouts, postTop, signSize } from "../src/world/layout.ts";
 
 type Box = {
 	name: string;
@@ -52,10 +52,16 @@ function object(kind: Kind, wanted: string, camera = 0): Box {
 	const scale = prop.scale ?? 1;
 	const [, cropW] = prop.crop ?? [0, sw];
 	const width = Math.max(1, Math.round(cropW * scale));
-	const height = Math.max(1, Math.round(sh * scale));
+	const height =
+		wanted === "post"
+			? prop.y - postTop(layouts[kind]) + sh - sfoot
+			: Math.max(1, Math.round(sh * scale));
 	const foot = (prop.foot ?? prop.y) * 2;
 	const x = Math.round(prop.x - width / 2);
-	const y = Math.round(prop.y - Math.round(sfoot * scale));
+	const y =
+		wanted === "post"
+			? postTop(layouts[kind])
+			: Math.round(prop.y - Math.round(sfoot * scale));
 	const left = x + depthOf(layouts[kind]).shift(foot, camera);
 	return {
 		name: prop.id,
@@ -97,21 +103,21 @@ for (const kind of kinds) {
 		assert.equal(layout.planks.length, profiles.length));
 }
 
-/** How far apart planks are on screen, and how tall a sign's link is, with 8 px of extra reach on each side. */
+/** How far apart planks are on screen, and how tall a sign's link is, with 10 px of extra reach on each side. */
 const pitch = (kind: Kind, scale: number) => {
 	const ys = layouts[kind].planks.map(([, y]) => y);
-	return (((ys[ys.length - 1] ?? 0) - (ys[0] ?? 0)) / (ys.length - 1)) * scale;
+	return Math.min(...ys.slice(1).map((y, i) => y - (ys[i] ?? y))) * scale;
 };
 const signHeight = (scale: number) =>
-	signSize("Shapens").height * 2 * scale + 16;
+	signSize("Shapens").height * 2 * scale + 20;
 
 test("links are big enough for a finger at every size", () => {
 	const tall = (window: number) => window / layouts.tall.width;
-	assert.ok(pitch("tall", tall(390)) >= 36);
-	assert.ok(pitch("tall", tall(320)) >= 29.5);
-	assert.ok(pitch("wide", 640 / layouts.wide.height) >= 36);
+	assert.ok(pitch("tall", tall(390)) >= 44);
+	assert.ok(pitch("tall", tall(320)) >= 44);
+	assert.ok(pitch("wide", 640 / layouts.wide.height) >= 44);
 	assert.ok(signHeight(tall(360)) >= 44);
-	assert.ok(signHeight(tall(320)) >= 40);
+	assert.ok(signHeight(tall(320)) >= 44);
 	assert.ok(signHeight(640 / layouts.wide.height) >= 44);
 });
 
@@ -154,6 +160,9 @@ test("wide: nothing stands in front of the name", () => {
 		wheel,
 		object("wide", "mill"),
 		object("wide", "post"),
+		...worldMaps.wide.props
+			.filter((prop) => prop.sprite.startsWith("tree_"))
+			.map((prop) => object("wide", prop.id)),
 		...signs("wide"),
 	])
 		assert.ok(apart(name, box), `${box.name} covers the name`);
@@ -168,7 +177,7 @@ test("wide: a laptop opens on the central monument, signpost, and core landmarks
 	const [from, to] = [width / 4 - half, width / 4 + half];
 	const boxes = [
 		...signs("wide").filter(({ name }) =>
-			["bloxed.dev", "mints.dev", "Shapens"].includes(name),
+			["bloxed.ai", "mints.gg", "Shapens"].includes(name),
 		),
 		...["letters", "post", "mill", "arch", "cubes", "dome"].map((name) =>
 			object("wide", name),
